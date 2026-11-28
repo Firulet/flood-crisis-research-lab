@@ -8,6 +8,7 @@ import networkx as nx
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 from research_modules import reading, survey, public_comments, comparison
 
 from engine import (PEOPLE, PHASES, PHASES_PL, records, graph, measure,
@@ -44,6 +45,34 @@ MENU_PL=['Start: Twoja misja','📖 Teoria: przeczytaj','📊 Prawdziwe ankiety'
 MENU_EN=['Start: Your mission','📖 Theory: read first','📊 Real surveys','🌐 Online comments','🔬 Methods in the paper','1. Read the messages','2. Build the network','3. Find the leaders','4. Game: Crisis decisions','5. Sentiment studio','6. Research report']
 menu=MENU_PL if PL else MENU_EN
 page=st.sidebar.radio(T('Wybierz etap gry','Select a mission'),menu,index=0)
+
+# Streamlit keeps the page's scroll position when a sidebar radio widget
+# triggers a rerun. Reset it only when the chapter or language changes,
+# not when a user adjusts sliders or answers questions within one chapter.
+current_view = (LANG, menu.index(page))
+previous_view = st.session_state.get('_last_opened_view')
+st.session_state['_last_opened_view'] = current_view
+if previous_view is not None and previous_view != current_view:
+    # This lightweight embedded component scrolls the parent Streamlit app
+    # container. Delayed retries accommodate Streamlit's rerendering cycle.
+    components.html("""<script>
+    (() => {
+      const jumpToTop = () => {
+        try {
+          const doc = window.parent.document;
+          const candidates = [
+            doc.querySelector('[data-testid="stAppViewContainer"]'),
+            doc.querySelector('[data-testid="stMain"]'),
+            doc.querySelector('section.main')
+          ].filter(Boolean);
+          candidates.forEach(el => { el.scrollTop = 0; el.scrollTo?.({top: 0, behavior: 'instant'}); });
+          doc.scrollingElement?.scrollTo({top: 0, behavior: 'instant'});
+          window.parent.scrollTo(0, 0);
+        } catch (_err) { /* Streamlit container may restrict frame access. */ }
+      };
+      [0, 80, 250, 520].forEach(ms => setTimeout(jumpToTop, ms));
+    })();
+    </script>""", height=0)
 st.sidebar.divider()
 st.sidebar.caption(T('Misje sieciowe: 34 symulowane wiadomości i 12 fikcyjnych ról. Dodatkowe rozdziały: opublikowane wyniki Pew i prawdziwe komentarze GoEmotions pobierane z oficjalnego źródła. Nie publikujemy prywatnego czatu.', 'Network missions: 34 synthetic messages and 12 fictional roles. Additional chapters: published Pew results and real GoEmotions comments loaded from the official source. No private chat is published.'))
 st.sidebar.progress(sum(st.session_state.get(k,False) for k in ['m1','m2','m3','m4','m5','m6'])/6,text=T('Ukończone misje (część gry)','Completed game missions'))
