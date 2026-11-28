@@ -1,0 +1,364 @@
+"""Flood Crisis Lab | first-year Data and Society | bilingual, privacy-preserving.
+Run: streamlit run app.py
+"""
+import math
+from collections import Counter
+
+import networkx as nx
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+from research_modules import reading, survey, public_comments, comparison
+
+from engine import (PEOPLE, PHASES, PHASES_PL, records, graph, measure,
+                    filter_messages, csv_bytes, scenario_score)
+
+st.set_page_config(page_title='Flood Crisis Lab | Data & Society',page_icon='🌊',layout='wide',initial_sidebar_state='expanded')
+st.markdown('''<style>
+.block-container{padding-top:2rem;padding-bottom:3rem;max-width:1370px}
+[data-testid="stSidebar"]{background:#edf5f6}
+h1,h2,h3{color:#19334b;letter-spacing:-.02em}
+.stButton>button[kind="primary"]{border-radius:16px;font-weight:650}
+[data-testid="stExpander"]{border-radius:13px;border:1px solid #d6e5e9}
+[data-testid="stVerticalBlockBorderWrapper"]{border-radius:16px}
+section[data-testid="stSidebar"] h2{color:#19334b}
+.mission{background:#e8f4f2;border-left:5px solid #189f94;border-radius:8px;padding:13px 17px;margin:12px 0}
+.note{background:#f0f4fc;border-radius:8px;padding:13px 17px;margin:12px 0}
+[data-testid="stMetric"]{background:#f3f7fa;border-radius:12px;padding:11px}
+</style>''',unsafe_allow_html=True)
+
+LANG=st.sidebar.radio('🌍 Language / Język',['English','Polski'],horizontal=True)
+PL=LANG=='Polski'
+def T(pl,en):return pl if PL else en
+
+def intro(number,title_pl,title_en,goal_pl,goal_en):
+    st.caption(f'{T("MISJA","MISSION")} {number} / 6')
+    st.title(T(title_pl,title_en))
+    st.markdown(f'<div class="mission"><b>{T("Cel badawczy","Research goal")}:</b> {T(goal_pl,goal_en)}</div>',unsafe_allow_html=True)
+
+def help_def(pl,en):
+    with st.expander(T('📖 Wyjaśnienie pojęcia — kliknij','📖 Explain the term — click')):
+        st.write(T(pl,en))
+
+MENU_PL=['Start: Twoja misja','📖 Teoria: przeczytaj','📊 Prawdziwe ankiety','🌐 Komentarze z internetu','🔬 Metody z artykułu','1. Czytaj komunikaty','2. Buduj sieć relacji','3. Znajdź liderów','4. Gra: decyzje kryzysowe','5. Laboratorium sentymentu','6. Raport badawczy']
+MENU_EN=['Start: Your mission','📖 Theory: read first','📊 Real surveys','🌐 Online comments','🔬 Methods in the paper','1. Read the messages','2. Build the network','3. Find the leaders','4. Game: Crisis decisions','5. Sentiment studio','6. Research report']
+menu=MENU_PL if PL else MENU_EN
+page=st.sidebar.radio(T('Wybierz etap gry','Select a mission'),menu,index=0)
+st.sidebar.divider()
+st.sidebar.caption(T('Misje sieciowe: 34 symulowane wiadomości i 12 fikcyjnych ról. Dodatkowe rozdziały: opublikowane wyniki Pew i prawdziwe komentarze GoEmotions pobierane z oficjalnego źródła. Nie publikujemy prywatnego czatu.', 'Network missions: 34 synthetic messages and 12 fictional roles. Additional chapters: published Pew results and real GoEmotions comments loaded from the official source. No private chat is published.'))
+st.sidebar.progress(sum(st.session_state.get(k,False) for k in ['m1','m2','m3','m4','m5','m6'])/6,text=T('Ukończone misje (część gry)','Completed game missions'))
+
+RS=records()
+ROLE_LABEL_PL={'mobilization':'Mobilizacja','offer':'Oferta pomocy','question':'Pytanie','instruction':'Instrukcja','support':'Wsparcie','verification':'Weryfikacja','coordination':'Koordynacja','request':'Prośba','report':'Raport','concern':'Obawa'}
+ROLE_LABEL_EN={'mobilization':'Mobilization','offer':'Offer of help','question':'Question','instruction':'Instruction','support':'Support','verification':'Verification','coordination':'Coordination','request':'Request','report':'Report','concern':'Concern'}
+EMOTION_PL={'concern':'Niepokój / obawa','positive':'Pozytywny wydźwięk','negative':'Negatywny wydźwięk','neutral':'Neutralny wydźwięk'}
+EMOTION_EN={'concern':'Concern','positive':'Positive tone','negative':'Negative tone','neutral':'Neutral tone'}
+
+def role_text(r):return (ROLE_LABEL_PL if PL else ROLE_LABEL_EN).get(r,r)
+def emotion_text(r):return (EMOTION_PL if PL else EMOTION_EN).get(r,r)
+def actor(a):return f'{a} · {PEOPLE[a][1 if PL else 0]}'
+
+def network_figure(G,focus=None,highlight=None):
+    pos=nx.spring_layout(G,seed=12,weight='weight',k=0.8)
+    xs,ys=[],[]
+    for a,b in G.edges():
+        xs += [pos[a][0],pos[b][0],None]
+        ys += [pos[a][1],pos[b][1],None]
+    fig=go.Figure()
+    fig.add_trace(go.Scatter(x=xs,y=ys,mode='lines',line=dict(width=1.5,color='#a5bdc5'),hoverinfo='skip',showlegend=False))
+    colors=[]
+    for n in G.nodes:
+        if n==focus: colors.append('#e58452')
+        elif highlight and n in highlight: colors.append('#2a9d8f')
+        else:colors.append('#3f79a6')
+    fig.add_trace(go.Scatter(x=[pos[n][0] for n in G.nodes],y=[pos[n][1] for n in G.nodes],mode='markers+text',text=list(G.nodes),textposition='middle center',textfont=dict(color='white',size=13),marker=dict(size=[32+3*G.degree(n) for n in G.nodes],color=colors,line=dict(width=2,color='white')),customdata=[PEOPLE[n][1 if PL else 0] for n in G.nodes],hovertemplate='%{text}: %{customdata}<extra></extra>',showlegend=False))
+    fig.update_layout(height=460,margin=dict(l=3,r=3,t=5,b=5),paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',xaxis=dict(visible=False),yaxis=dict(visible=False),dragmode='pan')
+    return fig
+
+if page==menu[1]:
+    reading(PL)
+elif page==menu[2]:
+    survey(PL)
+elif page==menu[3]:
+    public_comments(PL)
+elif page==menu[4]:
+    comparison(PL)
+elif page==menu[0]:
+    st.title('🌊 Flood Crisis Lab')
+    st.subheader(T('Społeczeństwo, emocje i sieci pomocy podczas zagrożenia powodziowego','Society, emotions and support networks during a flood threat'))
+    st.markdown(T('**Jesteś badaczem/badaczką społeczną.** Zbadaj, jak grupa sąsiedzka organizuje działania, wymienia informacje i buduje relacje. Zobacz, jak Twoje decyzje metodologiczne zmieniają wyniki.', '**You are a social researcher.** Investigate how a neighbourhood group coordinates action, shares information and builds relationships. See how your methodological decisions change the results.'))
+    c1,c2,c3=st.columns(3)
+    c1.metric(T('Fikcyjne role','Fictional roles'),len(PEOPLE))
+    c2.metric(T('Scenariuszowe wiadomości','Scenario messages'),len(RS))
+    c3.metric(T('Etapy kryzysu','Crisis phases'),len(PHASES))
+    st.info(T('**Bezpieczeństwo danych:** Wszystkie teksty, role, połączenia i wyniki tej gry są symulowane. Są inspirowane tematami oryginalnego badania, ale NIE są autentycznymi cytatami, statystykami sieciowymi ani danymi uczestników grupy.','**Data safety:** Every text, actor, connection and computed result in this game is simulated. They are inspired by themes in the original research but are NOT real quotations, network statistics or participant data.'))
+    st.markdown(T('### Najpierw: cztery rozdziały z teorią i autentycznymi źródłami','### Start with four evidence-based chapters'))
+    st.markdown(T('**📖 Teoria** → **📊 Ankieta Pew** → **🌐 Rzeczywiste komentarze GoEmotions** → **🔬 Twój artykuł i porównanie metod**. Następnie wykonaj sześć misji. Z menu po lewej wybierz dowolny rozdział.', '**📖 Theory** → **📊 Pew survey** → **🌐 Real GoEmotions comments** → **🔬 Published methods comparison**. Then complete six game missions. Pick any chapter from the sidebar.'))
+    st.markdown(T('### Sześć misji badawczych','### Six research missions'))
+    for ix,(p,e) in enumerate(zip(['Rozpoznaj funkcje wiadomości','Zbuduj i zinterpretuj sieć relacji','Sprawdź, kto jest liderem i dlaczego','Zdecyduj, jak reagować w kryzysie','Eksperymentuj z sentymentem','Napisz miniaturowy raport badawczy'],['Identify functions of messages','Build and interpret a social network','Ask who is a leader and why','Choose how to respond in a crisis','Experiment with sentiment','Write a mini research report']),1):
+        st.markdown(f'**{ix}. {p if PL else e}**')
+    st.markdown(T('**Związek z artykułem:** Berenika Dyczek, „Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki komunikacji w grupach WhatsApp w czasie kryzysu”, w: *Bad AI. Nauka w erze sztucznej inteligencji*, Wrocław 2025, s. 141–166. Artykuł bada rzeczywistą komunikację WhatsApp we Wrocławiu w okresie 16.09–20.10.2024. Gra nie odtwarza tych danych jeden do jednego.', '**Research source:** Berenika Dyczek, “Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki komunikacji w grupach WhatsApp w czasie kryzysu”, in *Bad AI. Nauka w erze sztucznej inteligencji*, Wrocław 2025, pp. 141–166. The paper studies real WhatsApp crisis communication in Wrocław, 16 Sep–20 Oct 2024. This game does not reproduce those data one-to-one.'))
+    st.info(T('Polecam najpierw wybrać w menu „📖 Teoria: przeczytaj”, a następnie przejść do danych empirycznych.','We suggest opening “📖 Theory: read first” in the menu before exploring the datasets.'))
+
+elif page==menu[5] or st.session_state.pop('goto',None)==1:
+    intro(1,'Czytaj jak socjolog, nie jak automat','Read like a sociologist, not a machine','Odróżnij funkcję wiadomości od emocji i sprawdź, czego nie wiemy o autorze.','Separate the communicative function from emotional tone and identify missing context.')
+    help_def('**Funkcja komunikacyjna** to rola, jaką pełni wiadomość w rozmowie: może prosić o pomoc, informować, koordynować lub wspierać. **Sentyment** to emocjonalny wydźwięk: pozytywny, negatywny albo neutralny. To dwie różne rzeczy.','**Communicative function** is what a message does: request help, share facts, coordinate or support. **Sentiment** is its positive, negative or neutral tone. They are different things.')
+    selected=st.selectbox(T('Wybierz przykładową wiadomość','Select a sample message'),[9,10,11,18,23,28],format_func=lambda n:f'#{n} — '+next(r['text_pl' if PL else 'text_en'] for r in RS if r['id']==n))
+    r=next(r for r in RS if r['id']==selected)
+    st.info(r['text_pl' if PL else 'text_en'])
+    answers=list(ROLE_LABEL_PL if PL else ROLE_LABEL_EN)
+    pick=st.selectbox(T('Jaką funkcję pełni ta wiadomość?','What is the function of this message?'),answers,format_func=role_text,index=0)
+    pick_em=st.selectbox(T('Jaki ma wydźwięk?','What is its emotional tone?'),list(EMOTION_PL if PL else EMOTION_EN),format_func=emotion_text)
+    if st.button(T('Sprawdź i wyjaśnij','Check and explain'),type='primary'):
+        if pick==r['role']:st.success(T('Tak: funkcja komunikacyjna jest zgodna z etykietą scenariusza.','Yes: the communication function matches the scenario label.'))
+        else:st.warning(T('Porównaj swój wybór z proponowanym kodowaniem. To zadanie interpretacyjne, nie test psychologiczny.','Compare your choice with the suggested coding. This is an interpretive task, not a psychological test.'))
+        st.write(T('Przykładowa etykieta funkcji: ','Suggested function label: ')+role_text(r['role']))
+        st.write(T('Przykładowy wydźwięk: ','Suggested tone: ')+emotion_text(r['emotion']))
+        st.caption(T('Etykiety są opracowane dydaktycznie; nie pochodzą z ręcznej anotacji rzeczywistego czatu.','Labels were authored for teaching; they are not annotations from the original chat.'))
+        st.session_state['m1']=True
+    st.markdown(T('**Pytanie badawcze:** Czy samo policzenie pozytywnych i negatywnych słów wystarczy, aby rozpoznać, czy wiadomość pomaga organizować grupę?','**Research question:** Is counting positive and negative words enough to know whether a message helps organize the group?'))
+
+elif page==menu[6]:
+    intro(2,'Zbuduj sieć relacji','Build a social network','Zobacz, jak połączenia między osobami zmieniają się w kolejnych fazach kryzysu.','Explore how interactions change across stages of a crisis.')
+    help_def('**Węzeł (node)** to osoba. **Krawędź (edge)** to przyjęty w analizie związek między dwiema osobami. Tutaj powstaje, kiedy jedna fikcyjna postać kieruje wiadomość do drugiej. **Nie oznacza przyjaźni ani wzajemnego zaufania!**','A **node** represents a person. An **edge** is a link defined by the researcher. Here it exists when one fictional actor addresses another. **This does not prove friendship or trust!**')
+    phase=st.selectbox(T('Który okres analizujesz?','Which stage do you examine?'),['All']+PHASES,format_func=lambda p: ('Wszystkie etapy' if PL else 'All phases') if p=='All' else PHASES_PL[p] if PL else p)
+    rr=filter_messages(phase)
+    G=graph(rr);met=measure(G)
+    c1,c2,c3=st.columns(3);c1.metric(T('Aktywni uczestnicy','Active actors'),met['participants']);c2.metric(T('Relacje skierowane','Directed links'),met['links']);c3.metric(T('Gęstość sieci','Network density'),f"{met['density']:.2f}")
+    st.plotly_chart(network_figure(G),use_container_width=True)
+    st.caption(T('Strzałki nie są tu rysowane: każda linia pokazuje istnienie co najmniej jednej wiadomości skierowanej między postaciami. Wskaźniki liczone są na aktywnych uczestnikach.','Arrows are not rendered: a line indicates at least one directed message between actors. Metrics use active actors only.'))
+    st.markdown(T('### 🧪 Co się stanie, jeśli wyłączymy jedną osobę?', '### 🧪 What if we remove one actor?'))
+    st.write(T('Przesuń symulację: sprawdź, czy sieć nadal łączy ludzi. To usunięcie węzła z modelu, a nie rzeczywiste usunięcie osoby z grupy.', 'Move the simulation: check whether the network still connects people. This deletes a node from the model, not a person from a real group.'))
+    ids=list(G.nodes)
+    simulation=st.checkbox(T('Usuń jedną osobę z symulacji','Remove one actor from the simulation'),key='remove_actor')
+    removed=st.selectbox(T('Którą osobę wyłączyć?','Which actor to remove?'),ids,format_func=actor,key='remove_who') if simulation and ids else None
+    altered=G.copy()
+    if removed:altered.remove_node(removed)
+    aa=measure(altered)
+    a,b=st.columns(2)
+    with a:
+        st.metric(T('Relacje po zmianie','Links after the change'),aa['links'],delta=aa['links']-met['links'])
+        st.metric(T('Gęstość po zmianie','Density after the change'),f"{aa['density']:.2f}",delta=f"{aa['density']-met['density']:.2f}")
+    with b:
+        st.plotly_chart(network_figure(altered),use_container_width=True,key='network_scenario')
+    with st.expander(T('🐍 Zobacz, jak Python liczy ten eksperyment','🐍 See how Python calculates this experiment')):
+        st.code("""import networkx as nx
+G = nx.DiGraph()  # every node is one actor
+G.add_edges_from([('A', 'B'), ('B', 'C'), ('A', 'C')])
+print(nx.density(G))
+G.remove_node('B')  # what if actor B disappears?
+print(nx.density(G))""",language='python')
+        st.caption(T('Przykład kodu jest miniaturą, nie dokładnym eksportem naszego grafu.','This snippet is a miniature example, not an export of the complete network.'))
+
+    with st.expander(T('📊 Dane rzeczywiste (wyłącznie zagregowana aktywność czasowa)', '📊 Real source (aggregate daily message activity only)')):
+        try:
+            from pathlib import Path
+            agg=pd.read_csv(Path(__file__).parent/'data'/'real_group_daily_volume_approx.csv')
+            st.write(T('Ten wykres powstał z przesłanego eksportu grupy, ale zawiera wyłącznie przybliżoną liczbę początków wiadomości tekstowych na dzień. Nie zawiera autorów, treści ani relacji. Część wpisów systemowych i załączników odfiltrowano prostymi regułami; wyniki mają charakter eksploracyjny i nie zastępują ręcznej walidacji.', 'This plot uses the uploaded export, but retains only approximate counts of text-message starts per day. No senders, messages or ties are included. Some system events and attachments were excluded using simple rules; counts are exploratory and not manually validated.'))
+            st.bar_chart(agg.set_index('date')['approx_text_message_starts'],height=240)
+            st.caption(T('Uwaga: ten rzeczywisty wykres aktywności jest niezależny od powyższej symulowanej sieci.', 'Note: this real activity chart is independent of the synthetic network shown above.'))
+        except FileNotFoundError:
+            st.info(T('Zagregowane dane nie są dostępne.', 'Aggregated data not available.'))
+    st.markdown(T('**Eksperyment:** wybierz kolejno „Przygotowanie”, „Zagrożenie”, „Działania” i „Po kryzysie”. Porównaj liczbę połączeń. Czy więcej połączeń oznacza automatycznie lepszą współpracę?','**Experiment:** compare Preparation, Warning, Response and Recovery. Does a larger number of links automatically imply better cooperation?'))
+    if st.button(T('Zapisz wniosek i zalicz misję','Save insight and finish mission')):
+        st.session_state['m2']=True;st.success(T('Dobrze! Wnioski powinny uwzględniać to, jak zdefiniowano relację.','Great! Any conclusions must account for how a relationship was defined.'))
+
+elif page==menu[7]:
+    intro(3,'Kto jest liderem? To zależy od definicji','Who is a leader? It depends on your definition','Porównaj aktywność, liczbę relacji oraz rolę łącznika w sieci.','Compare activity, number of links and brokerage roles in the network.')
+    help_def('**Stopień (degree):** liczba bezpośrednio połączonych relacji danej osoby (tu suma relacji przychodzących i wychodzących). **Betweenness:** jak często osoba leży na najkrótszych ścieżkach między innymi osobami. **Aktywność:** liczba wysłanych wiadomości. To trzy różne wskaźniki i żaden sam nie dowodzi wpływu społecznego.','**Degree:** number of direct in- and out-links. **Betweenness:** how often an actor lies on shortest paths between others. **Activity:** number of messages sent. These are different indicators; none independently proves social influence.')
+    G=graph(RS);mm=measure(G);vol=Counter(r['sender'] for r in RS)
+    data=[]
+    for n in PEOPLE:
+        data.append({'id':n,'role':PEOPLE[n][1 if PL else 0], 'activity':vol.get(n,0),'degree':mm['degree'].get(n,0),'betweenness':round(mm['betweenness'].get(n,0),3)})
+    method=st.radio(T('Co chcesz uznać za wskaźnik roli lidera?','Which indicator should define a leader?'),['activity','degree','betweenness'],format_func=lambda v:{'activity':T('Liczba wysłanych wiadomości','Messages posted'),'degree':T('Liczba bezpośrednich relacji','Direct links'),'betweenness':T('Rola łącznika między osobami','Connecting others')}[v],horizontal=True)
+    df=pd.DataFrame(data).sort_values(method,ascending=False)
+    st.bar_chart(df.set_index('id')[[method]],height=250)
+    st.dataframe(df.rename(columns={'role':T('Rola','Role'),'activity':T('Wiadomości','Messages'),'degree':T('Relacje','Links'),'betweenness':'Betweenness'}),hide_index=True,use_container_width=True)
+    leader=df.iloc[0]['id'];st.success(T('Najwyższy wynik według wybranej miary: ','Highest value under this measure: ')+actor(leader))
+    st.plotly_chart(network_figure(G,focus=leader),use_container_width=True)
+    st.markdown(T('**Zadanie:** zmień miarę. Czy wskazywany lider się zmienia? W artykule Dyczek liderzy byli oceniani z wykorzystaniem aktywności, wydźwięku wypowiedzi oraz ich funkcji i stylu komunikacyjnego.','**Challenge:** switch the measure. Does your proposed leader change? In Dyczek’s article, leader identification combined activity, message tone and communicative function/style.'))
+    if st.button(T('Rozumiem różnicę między miarami','I understand the difference between measures')):st.session_state['m3']=True;st.success(T('Misja zakończona.','Mission completed.'))
+
+elif page==menu[8]:
+    intro(4,'Gra decyzyjna: trudna noc','Decision game: a difficult night','Podejmij decyzje, które wspierają współpracę i ograniczają ryzyko dezinformacji.','Choose responses that promote cooperation and reduce misinformation risk.')
+    st.markdown(T('Masz rolę moderatora grupy sąsiedzkiej. Twoim zadaniem nie jest „wygrać” debatę, lecz pomóc ludziom bezpiecznie współpracować.','You are a neighbourhood-group moderator. Your goal is not to “win” an argument but to help people cooperate safely.'))
+    scenarios=[('source',T('Ktoś publikuje alarmującą informację bez źródła. Co robisz?','Someone posts an alarming claim without a source. What do you do?'),[('spread',T('Przekazuję natychmiast dalej','Forward immediately')),('verify',T('Proszę o źródło i sprawdzam oficjalny komunikat','Ask for evidence and check official updates')),('ignore',T('Usuwam rozmowę bez wyjaśnienia','Delete the conversation without explanation'))]),
+               ('support',T('Mieszkanka pisze, że się boi. Jak odpowiadasz?','A resident says they are afraid. How do you respond?'),[('dismiss',T('To przesada, nie panikuj','You are overreacting')),('support',T('Uznaję obawy i podaję sprawdzone informacje','Acknowledge concerns and provide verified information')),('silence',T('Ignoruję jej wypowiedź','Ignore her'))]),
+               ('network',T('Osoba z największą liczbą wiadomości zostaje nazwana liderem. Co robisz?','The most active poster is called the leader. What do you do?'),[('assume',T('Przyjmuję to bez sprawdzania','Accept without checking')),('caution',T('Sprawdzam także funkcję wiadomości i relacje','Also examine message functions and connections')),('remove',T('Usuwam ją z analizy','Exclude the actor'))])]
+    picks={}
+    for key,q,opts in scenarios:
+        st.markdown('**'+q+'**'); options=[v for v,l in opts];labels=dict(opts)
+        picks[key]=st.radio(q,options,format_func=lambda v:labels[v],key='scenario_'+key,label_visibility='collapsed')
+    if st.button(T('Sprawdź decyzje','Review decisions'),type='primary'):
+        score=scenario_score(picks)
+        st.metric(T('Decyzje zgodne z dobrymi praktykami','Decisions consistent with good practice'),f'{score}/3')
+        st.write(T('Najlepiej weryfikować niesprawdzone informacje, reagować empatycznie na obawy oraz oceniać liderów kilkoma kryteriami. To dydaktyczna informacja zwrotna, a nie zmierzony wpływ na zachowanie rzeczywistej grupy.','Good practice is to verify claims, respond empathetically and assess leadership using multiple measures. This is educational feedback, not a measured effect on a real group.'))
+        st.session_state['m4']=True
+    with st.expander(T('🔎 Co bada tu socjolog?','🔎 What would a sociologist investigate?')):
+        st.write(T('Normy komunikacyjne, zaufanie do źródeł, wzajemne wsparcie, koordynację działań i wpływ osób na mobilizację grupy. W rzeczywistym badaniu należałoby porównać dane z obserwacjami i innymi źródłami.','Communication norms, trust, mutual support, coordination and influence on collective mobilization. A real study would triangulate the messages with other evidence.'))
+
+elif page==menu[9]:
+    intro(5,'Sentiment Studio: ucz się, zmieniając parametry',
+          'Sentiment Studio: learn by changing parameters',
+          'Zrozum, co to słownik, sentyment, emocja, próg, klasyfikator, Jaccard i F1.',
+          'Understand lexicons, sentiment, emotions, thresholds, classifiers, Jaccard and F1.')
+    st.info(T('Wszystkie przykłady i liczby w tej misji są DYDAKTYCZNE, nie pochodzą z prywatnego czatu ani z modelu BERT.',
+              'All messages and scores in this mission are TEACHING EXAMPLES, not private chat records or real BERT predictions.'))
+    tabs=st.tabs([T('1. Słownik','1. Lexicon'),T('2. TF-IDF','2. TF-IDF'),
+                  T('3. Próg AI','3. AI threshold'),T('4. Jaccard i F1','4. Jaccard vs F1')])
+    with tabs[0]:
+        st.markdown(T('### 📚 Co oznacza słownik sentymentu?', '### 📚 What is a sentiment lexicon?'))
+        st.write(T('To lista słów i przypisanych im wag. Im wyższa dodatnia waga, tym silniejszy pozytywny wydźwięk; waga ujemna oznacza negatywny. Wagi są decyzją twórcy słownika, nie obiektywną cechą słowa.',
+                   'It is a list of words and weights. Positive weights express positive tone, negative weights express negative tone. The values come from the lexicon designer, not an objective property of language.'))
+        left,right=st.columns([1.13,1])
+        with left:
+            text_input=st.text_area(T('Wpisz wiadomość po angielsku','Enter an English message'),
+                 value='The lecture was wonderful but I am terrified about the exam.',height=100)
+            pos=st.slider('wonderful',-3,3,2)
+            include=st.checkbox(T('Dodaj słowo „terrified” do słownika','Add “terrified” to the lexicon'),value=False)
+            neg=st.slider('terrified',-3,3,-2,disabled=not include)
+            found=[]
+            import re
+            tokens=re.findall(r"[a-z']+",text_input.lower())
+            if 'wonderful' in tokens:found.append(('wonderful',pos))
+            if include and 'terrified' in tokens:found.append(('terrified',neg))
+            score=sum(v for _,v in found)
+            st.metric(T('Wynik słownika','Lexicon score'),score)
+            st.write(T('Klasyfikacja: ','Classification: ')+(T('pozytywna','positive') if score>0 else T('negatywna','negative') if score<0 else T('neutralna według sumy','neutral by sum')))
+            st.caption(T('Brak słowa w słowniku nie oznacza braku emocji. Wynik 0 może także oznaczać, że wagi się znoszą.',
+                         'A missing word does not mean missing emotion. Zero can also mean opposing weights cancel each other out.'))
+        with right:
+            import plotly.graph_objects as go
+            fig=go.Figure(go.Bar(x=[v for _,v in found],y=[w for w,_ in found],orientation='h',
+                                 marker_color=['#249c8d' if v>=0 else '#e07868' for _,v in found]))
+            fig.update_layout(height=230,margin=dict(l=12,r=10,t=15,b=15),xaxis_title=T('Waga słowa','Word weight'),
+                              yaxis_title=T('Wykryte słowa','Detected words'))
+            st.plotly_chart(fig,use_container_width=True)
+            st.markdown(T('**Sprawdź:** najpierw pozostaw „terrified” wyłączone, a potem dodaj je i zmień wagę. Co się stało z wynikiem?',
+                          '**Try:** first leave “terrified” out, then add it and change its weight. What changed?'))
+            st.caption(T('Kod poniżej pokazuje jeden przykład przy wagach +2 i −2, niezależnie od suwaków.', 'The code below shows the +2/−2 example, independent of slider settings.'))
+            st.code('''lexicon = {"wonderful": 2, "terrified": -2}
+words = ["wonderful", "terrified"]
+score = sum(lexicon.get(w, 0) for w in words)
+print(score)  # 0''',language='python')
+    with tabs[1]:
+        st.markdown(T('### 🧮 TF-IDF: które słowo wyróżnia wiadomość?',
+                      '### 🧮 TF-IDF: which word distinguishes a message?'))
+        st.write(T('TF oznacza, ile razy słowo pojawia się w jednym tekście. IDF nadaje większą wagę słowom rzadkim w całym zbiorze. TF-IDF zamienia tekst w cechy liczbowe, ale sam NIE rozpoznaje emocji.',
+                   'TF counts occurrences in one text. IDF gives more weight to words that appear in fewer documents. TF-IDF turns text into numeric features but does NOT detect emotion by itself.'))
+        tf=st.slider(T('Ile razy słowo „flood” występuje w wiadomości?','How often does “flood” appear in this message?'),1,6,3)
+        df=st.slider(T('W ilu ze 100 dokumentów pojawia się to słowo?','In how many of 100 documents does the word appear?'),1,100,10)
+        import math
+        idf=math.log(100/df)
+        val=tf*idf
+        c1,c2=st.columns([1.1,1])
+        with c1:
+            st.metric('TF',str(tf))
+            st.metric('IDF',f'{idf:.2f}')
+            st.metric('TF-IDF',f'{val:.2f}')
+            fig=go.Figure(go.Bar(x=['TF','IDF','TF-IDF'],y=[tf,idf,val],marker_color=['#88b9c9','#62aea0','#2671a6']))
+            fig.update_layout(height=250,yaxis_title=T('Wartość','Value'),margin=dict(l=12,r=12,t=12,b=25))
+            st.plotly_chart(fig,use_container_width=True)
+        with c2:
+            st.write(T('**Przykład:** jeśli „flood” występuje 3 razy w danej wiadomości, ale tylko w 10 ze 100 tekstów, wynik to 3 × ln(100/10) ≈ 6,91. Zmień suwaki i sprawdź, kiedy wynik rośnie.',
+                       '**Example:** when “flood” occurs 3 times in a message and in only 10 of 100 texts, the result is 3 × ln(100/10) ≈ 6.91. Change sliders to explore.'))
+            st.code(f"""import math
+TF = {tf}
+N = 100
+DF = {df}
+TF_IDF = TF * math.log(N / DF)
+print(round(TF_IDF, 2))  # {val:.2f}""",language='python')
+            st.caption(T('Uproszczony wzór dydaktyczny; implementacje bibliotek mogą normalizować i wygładzać wyniki.',
+                         'Simplified teaching formula; library implementations may apply smoothing and normalization.'))
+    with tabs[2]:
+        st.markdown(T('### 🎚️ Co robi klasyfikator?', '### 🎚️ What does a classifier do?'))
+        st.write(T('Klasyfikator przydziela etykietę na podstawie cech tekstu. Najpierw przekształcamy tekst na liczby (np. TF-IDF), a następnie model, np. regresja logistyczna, oblicza wynik dla kategorii „strach”.',
+                   'A classifier assigns labels from text features. First we transform text into numbers (e.g. TF-IDF), then a model such as logistic regression produces a score for “fear”.'))
+        st.caption(T('Przykładowe wyniki modelu — wartości wymyślone do ćwiczenia','Illustrative model scores — invented teaching values'))
+        scores=[('M1',.91,True),('M2',.78,True),('M3',.42,True),('M4',.65,False),('M5',.08,False),('M6',.55,True)]
+        threshold=st.slider(T('Próg przypisania etykiety','Classification threshold'),0.1,0.95,0.50,0.05)
+        rows=[]
+        for name,value,actual in scores:
+            predicted=value>=threshold
+            rows.append({'ID':name,T('Wynik modelu','Model score'):value,T('Ludzka etykieta: strach','Human fear label'):actual,
+                         T('Model przewidział strach','Predicted fear'):predicted})
+        st.dataframe(pd.DataFrame(rows),hide_index=True,use_container_width=True)
+        tp=sum(v>=threshold and truth for _,v,truth in scores)
+        fp=sum(v>=threshold and not truth for _,v,truth in scores)
+        fn=sum(v<threshold and truth for _,v,truth in scores)
+        precision=tp/(tp+fp) if tp+fp else 0
+        recall=tp/(tp+fn) if tp+fn else 0
+        f1=2*precision*recall/(precision+recall) if precision+recall else 0
+        cc=st.columns(3)
+        cc[0].metric('Precision',f'{precision:.2f}')
+        cc[1].metric('Recall',f'{recall:.2f}')
+        cc[2].metric('F1',f'{f1:.2f}')
+        st.caption(T('Precision: jaka część przewidzianych strachów była trafna. Recall: jaka część prawdziwych strachów została znaleziona. F1: równowaga obu miar.',
+                     'Precision: share of predicted fear labels that were correct. Recall: share of actual fear labels found. F1: harmonic balance.'))
+        c1,c2=st.columns([1.1,1])
+        with c1:
+            fig=go.Figure(go.Bar(x=[t[0] for t in scores],y=[t[1] for t in scores],marker_color=['#208e82' if x[1]>=threshold else '#b3c2c9' for x in scores]))
+            fig.add_hline(y=threshold,line_dash='dash',line_color='#d66f54',annotation_text=T('Próg','Threshold'))
+            fig.update_layout(height=250,yaxis_range=[0,1],yaxis_title=T('Wynik klasyfikatora','Classifier score'))
+            st.plotly_chart(fig,use_container_width=True)
+        with c2:
+            st.caption(T('W kodzie poniżej możesz zmienić próg, by odtworzyć eksperyment.', 'You can edit the threshold in the code to repeat the experiment.'))
+            st.code('''scores = [0.91, 0.78, 0.42, 0.65, 0.08, 0.55]
+threshold = 0.50
+labels = [score >= threshold for score in scores]
+print(labels)''',language='python')
+            st.markdown(T('**Eksperyment:** zwiększ próg z 0,50 do 0,80. Które wiadomości przestaną otrzymywać etykietę „strach”?',
+                          '**Experiment:** raise the threshold from 0.50 to 0.80. Which messages lose the “fear” label?'))
+    with tabs[3]:
+        st.markdown(T('### 🔍 Czy dwóch koderów się zgadza?', '### 🔍 Do two coders agree?'))
+        st.write(T('Jaccard mierzy część wspólną dwóch zestawów etykiet. F1 może też porównywać te same zestawy, ale w praktyce zwykle stosujemy go do oceny klasyfikatora wobec etykiet odniesienia.',
+                   'Jaccard measures overlap between label sets. F1 can compare the same sets, but is commonly used to evaluate a classifier against reference labels.'))
+        options=['fear','gratitude','anger','joy']
+        a=st.multiselect(T('Koder A wybrał','Coder A selected'),options,default=['fear','gratitude'],key='coder_a')
+        b=st.multiselect(T('Koder B wybrał','Coder B selected'),options,default=['fear','anger'],key='coder_b')
+        aa,bb=set(a),set(b)
+        intersection=len(aa&bb);union=len(aa|bb)
+        jac=intersection/union if union else None
+        f1set=2*intersection/(len(aa)+len(bb)) if aa or bb else None
+        l,r=st.columns(2)
+        l.metric('Jaccard',f'{jac:.2f}' if jac is not None else '—')
+        r.metric('F1 (zbiory / sets)',f'{f1set:.2f}' if f1set is not None else '—')
+        st.write(T('Wspólne etykiety: ','Common labels: ')+(', '.join(sorted(aa&bb)) or '—'))
+        st.write(T('Wszystkie różne etykiety: ','All unique labels: ')+(', '.join(sorted(aa|bb)) or '—'))
+        if jac is None:st.info(T('Oba zbiory są puste — wynik 0/0 nie jest tu raportowany.', 'Both sets are empty, so 0/0 is left undefined.'))
+        st.code('''A = {"fear", "gratitude"}
+B = {"fear", "anger"}
+jaccard = len(A & B) / len(A | B)
+f1_sets = 2 * len(A & B) / (len(A) + len(B))
+print(jaccard, f1_sets)  # 0.333..., 0.5''',language='python')
+        st.caption(T('To ćwiczenie o podobieństwie etykiet, nie dowód, że kodowanie jest trafne.','Similarity of labels does not prove that the interpretation is valid.'))
+    if st.button(T('✅ Ukończ misję z sentymentu','✅ Complete the sentiment mission'),type='primary'):
+        st.session_state['m5']=True
+        st.success(T('Misja zaliczona! Możesz teraz napisać raport.', 'Mission complete! You can now write your report.'))
+
+elif page==menu[10]:
+    intro(6,'Twój pierwszy raport badawczy','Your first research report','Połącz obserwacje z sieci, interpretację tekstów i ograniczenia danych.','Combine network observations, text interpretation and data limitations.')
+    G=graph(RS);mm=measure(G);vol=Counter(r['sender'] for r in RS)
+    st.markdown(T('### Wybierz pytanie badawcze','### Choose a research question'))
+    questions=[T('Kto koordynuje pomoc?','Who coordinates mutual aid?'),T('Jak zmienia się komunikacja w fazach kryzysu?','How does communication change over crisis phases?'),T('Dlaczego sama liczba wiadomości nie wystarcza do ustalenia lidera?','Why is message count not enough to identify a leader?')]
+    q=st.selectbox(T('Pytanie','Question'),questions)
+    st.write(T('**Podstawowe wyniki symulacji:**','**Basic simulation results:**'))
+    c1,c2,c3=st.columns(3);c1.metric(T('Postacie','Actors'),len(PEOPLE));c2.metric(T('Wiadomości','Messages'),len(RS));c3.metric(T('Relacje','Links'),mm['links'])
+    st.write(T('**Uwaga:** są to wyniki nowej fikcyjnej gry, nie wyniki z artykułu ani z oryginalnej grupy WhatsApp.','**Note:** these are results of the fictional game, not results from the paper or the original WhatsApp group.'))
+    st.markdown(T('### Porównanie z autorskim badaniem (niezależny materiał)','### Comparison with the published case study (separate source)'))
+    st.write(T('W artykule B. Dyczek w analizie TextBlob: 93,82% komunikatów sklasyfikowano jako neutralne, 5,73% jako pozytywne, 0,45% jako negatywne. **Nie są to wyniki naszej gry.** Rozkład klas nie dowodzi sam w sobie poprawności modelu ani braku emocji.','In B. Dyczek’s paper, TextBlob labelled 93.82% of messages neutral, 5.73% positive and 0.45% negative. **These numbers are not game results.** The distribution alone does not establish model accuracy or absence of emotion.'))
+    a=st.text_area(T('1. Jakie są Twoje obserwacje?','1. What do you observe?'),height=100,placeholder=T('Zapisz 2–3 zdania, np. na podstawie grafu.','Write 2–3 sentences grounded in the network.'))
+    b=st.text_area(T('2. Jak wyjaśnisz wynik socjologicznie?','2. How do you interpret the result sociologically?'),height=100,placeholder=T('Współpraca, normy, zaufanie, wsparcie...','Cooperation, norms, trust, support...'))
+    c=st.text_area(T('3. Jakie są ograniczenia?','3. What are the limitations?'),height=100,placeholder=T('Symulowane dane, definicja relacji, brak wiedzy o zachowaniach offline...','Synthetic data, tie definition, missing offline behaviour...'))
+    if st.button(T('Sprawdź kompletność raportu','Check report completeness'),type='primary'):
+        if all(len(x.strip())>=30 for x in [a,b,c]):
+            st.success(T('Raport ma wszystkie trzy części. Sprawdź jeszcze, czy nie mylisz wyników symulacji z autentycznymi wynikami badania.','All three parts are present. Check that you do not confuse simulated results with real research findings.'))
+            st.session_state['m6']=True
+        else:st.warning(T('Dodaj po 2–3 zdania do każdej części.','Write 2–3 sentences for every section.'))
+    report=f'''# Flood Crisis Lab — {T('raport','research report')}\n\n{T('Pytanie','Question')}: {q}\n\n## {T('Obserwacje','Observations')}\n{a}\n\n## {T('Interpretacja','Interpretation')}\n{b}\n\n## {T('Ograniczenia','Limitations')}\n{c}\n\nSynthetic classroom data; no personal records included.\n'''
+    st.download_button(T('⬇ Pobierz swój raport (.md)','⬇ Download your report (.md)'),report.encode('utf-8'),file_name='flood_crisis_lab_report.md',mime='text/markdown')
+
+st.divider()
+with st.expander(T('📚 Metoda, źródła i etyka danych','📚 Method, sources and data ethics')):
+    st.markdown(T('''**Inspiracja naukowa:** B. Dyczek, „Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki komunikacji w grupach WhatsApp w czasie kryzysu”, w: *Bad AI. Nauka w erze sztucznej inteligencji*, Wydawnictwo UWr, 2025, s. 141–166.\n\n**Program studiów:** Uchwała Senatu UWr nr 123/2025, *Data and Society*, moduł „Wprowadzenie do data science i społeczeństwa”, efekty K_W02, K_W05, K_U03, K_U05, K_K02.\n\n**Metoda:** wiadomości, postacie, relacje i ich miary w grze są symulacją. Relacja to **jawne skierowanie wiadomości do postaci**, nie faktyczna znajomość, sympatia ani zaufanie. Informacji o więziach poza czatem nie ma.\n\n**Prywatność:** zapis WhatsApp, nazwiska, numery telefonów i dosłowne prywatne wiadomości nie są częścią tej aplikacji. Nie przesyłaj prawdziwych danych osobowych do publicznego ćwiczenia.''','''**Academic inspiration:** B. Dyczek, “Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki komunikacji w grupach WhatsApp w czasie kryzysu”, in *Bad AI. Nauka w erze sztucznej inteligencji*, University of Wrocław Press, 2025, pp. 141–166.\n\n**Curriculum:** University of Wrocław Senate Resolution 123/2025, *Data and Society*, Introduction to Data Science and Society module, outcomes K_W02, K_W05, K_U03, K_U05, K_K02.\n\n**Method:** all game messages, actors, links and network measurements are simulated. A tie means an **explicit directed message** in the synthetic story, not real friendship, trust or offline interaction.\n\n**Privacy:** the original WhatsApp export, identities, phone numbers and private verbatim messages are not included. Do not upload personal information into a public classroom exercise.'''))
+    st.download_button(T('⬇ Pobierz przykładowe dane CSV','⬇ Download sample data CSV'),csv_bytes(RS,'pl' if PL else 'en'),file_name='synthetic_flood_messages.csv',mime='text/csv')
