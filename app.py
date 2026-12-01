@@ -143,8 +143,8 @@ def open_coding_exercise(messages):
                          'Your coding was saved for this session.'))
 
 
-def network_figure(G,focus=None,highlight=None):
-    pos=nx.spring_layout(G,seed=12,weight='weight',k=0.8)
+def network_figure(G,focus=None,highlight=None,positions=None):
+    pos=positions if positions is not None else nx.spring_layout(G,seed=12,weight='weight',k=0.8)
     xs,ys=[],[]
     for a,b in G.edges():
         xs += [pos[a][0],pos[b][0],None]
@@ -158,6 +158,10 @@ def network_figure(G,focus=None,highlight=None):
         else:colors.append('#3f79a6')
     fig.add_trace(go.Scatter(x=[pos[n][0] for n in G.nodes],y=[pos[n][1] for n in G.nodes],mode='markers+text',text=list(G.nodes),textposition='middle center',textfont=dict(color='white',size=13),marker=dict(size=[32+3*G.degree(n) for n in G.nodes],color=colors,line=dict(width=2,color='white')),customdata=[PEOPLE[n][1 if PL else 0] for n in G.nodes],hovertemplate='%{text}: %{customdata}<extra></extra>',showlegend=False))
     fig.update_layout(height=460,margin=dict(l=3,r=3,t=5,b=5),paper_bgcolor='rgba(0,0,0,0)',plot_bgcolor='rgba(0,0,0,0)',xaxis=dict(visible=False),yaxis=dict(visible=False),dragmode='pan')
+    if positions:
+        x, y = zip(*positions.values())
+        fig.update_xaxes(range=[min(x)-0.25,max(x)+0.25])
+        fig.update_yaxes(range=[min(y)-0.25,max(y)+0.25])
     return fig
 
 if page==menu[1]:
@@ -207,36 +211,117 @@ elif page==menu[5] or st.session_state.pop('goto',None)==1:
     st.markdown(T('**Pytanie badawcze:** Czy samo policzenie pozytywnych i negatywnych słów wystarczy, aby rozpoznać, czy wiadomość pomaga organizować grupę?','**Research question:** Is counting positive and negative words enough to know whether a message helps organize the group?'))
 
 elif page==menu[6]:
-    intro(2,'Zbuduj sieć relacji','Build a social network','Zobacz, jak połączenia między osobami zmieniają się w kolejnych fazach kryzysu.','Explore how interactions change across stages of a crisis.')
-    help_def('**Węzeł (node)** to osoba. **Krawędź (edge)** to przyjęty w analizie związek między dwiema osobami. Tutaj powstaje, kiedy jedna fikcyjna postać kieruje wiadomość do drugiej. **Nie oznacza przyjaźni ani wzajemnego zaufania!**','A **node** represents a person. An **edge** is a link defined by the researcher. Here it exists when one fictional actor addresses another. **This does not prove friendship or trust!**')
-    phase=st.selectbox(T('Który okres analizujesz?','Which stage do you examine?'),['All']+PHASES,format_func=lambda p: ('Wszystkie etapy' if PL else 'All phases') if p=='All' else PHASES_PL[p] if PL else p)
-    rr=filter_messages(phase)
-    G=graph(rr);met=measure(G)
-    c1,c2,c3=st.columns(3);c1.metric(T('Aktywni uczestnicy','Active actors'),met['participants']);c2.metric(T('Relacje skierowane','Directed links'),met['links']);c3.metric(T('Gęstość sieci','Network density'),f"{met['density']:.2f}")
-    st.plotly_chart(network_figure(G),use_container_width=True)
-    st.caption(T('Strzałki nie są tu rysowane: każda linia pokazuje istnienie co najmniej jednej wiadomości skierowanej między postaciami. Wskaźniki liczone są na aktywnych uczestnikach.','Arrows are not rendered: a line indicates at least one directed message between actors. Metrics use active actors only.'))
-    st.markdown(T('### 🧪 Co się stanie, jeśli wyłączymy jedną osobę?', '### 🧪 What if we remove one actor?'))
-    st.write(T('Przesuń symulację: sprawdź, czy sieć nadal łączy ludzi. To usunięcie węzła z modelu, a nie rzeczywiste usunięcie osoby z grupy.', 'Move the simulation: check whether the network still connects people. This deletes a node from the model, not a person from a real group.'))
-    ids=list(G.nodes)
-    simulation=st.checkbox(T('Usuń jedną osobę z symulacji','Remove one actor from the simulation'),key='remove_actor')
-    removed=st.selectbox(T('Którą osobę wyłączyć?','Which actor to remove?'),ids,format_func=actor,key='remove_who') if simulation and ids else None
-    altered=G.copy()
-    if removed:altered.remove_node(removed)
-    aa=measure(altered)
-    a,b=st.columns(2)
-    with a:
-        st.metric(T('Relacje po zmianie','Links after the change'),aa['links'],delta=aa['links']-met['links'])
-        st.metric(T('Gęstość po zmianie','Density after the change'),f"{aa['density']:.2f}",delta=f"{aa['density']-met['density']:.2f}")
-    with b:
-        st.plotly_chart(network_figure(altered),use_container_width=True,key='network_scenario')
-    with st.expander(T('🐍 Zobacz, jak Python liczy ten eksperyment','🐍 See how Python calculates this experiment')):
-        st.code("""import networkx as nx
-G = nx.DiGraph()  # every node is one actor
-G.add_edges_from([('A', 'B'), ('B', 'C'), ('A', 'C')])
-print(nx.density(G))
-G.remove_node('B')  # what if actor B disappears?
-print(nx.density(G))""",language='python')
-        st.caption(T('Przykład kodu jest miniaturą, nie dokładnym eksportem naszego grafu.','This snippet is a miniature example, not an export of the complete network.'))
+    intro(2,'Kto do kogo pisał podczas powodzi?','Who wrote to whom during the flood threat?',
+          'Zbuduj i porównaj sieć kontaktów w fikcyjnym czacie sąsiedzkim.',
+          'Build and compare a contact network from a fictional neighbourhood chat.')
+    st.write(T(
+        'Pracujesz na tych samych fikcyjnych wiadomościach co w misji 1. Kółko oznacza osobę, '
+        'a połączenie powstaje, gdy nadawca pisze do konkretnego adresata. Każdą parę nadawca → adresat '
+        'liczymy raz w danej fazie. Gdy wiadomości idą w obie strony, liczymy dwa połączenia. '
+        'Wpisy skierowane do całej grupy nie tworzą połączenia między dwiema osobami.',
+        'Use the same fictional messages as in Mission 1. Each circle is a person. A link appears when '
+        'a sender addresses a specific recipient. Count each sender → recipient pair once per phase. '
+        'Messages in both directions count as two links. Posts to the entire group do not create a link between two people.'))
+    example = next(message for message in RS if message['id'] == 7)
+    sample = example['text_pl' if PL else 'text_en']
+    source, target = example['sender'], example['target']
+    st.info(T(
+        f'Przykład · wiadomość #{example["id"]}: „{sample}” Nadawca: {actor(source)}. '
+        f'Adresat: {actor(target)}. W sieci zapisujemy {source} → {target}.',
+        f'Example · message #{example["id"]}: “{sample}” Sender: {actor(source)}. '
+        f'Recipient: {actor(target)}. In the network, record {source} → {target}.'))
+    st.caption(T(
+        'Połączenie oznacza kontakt w czacie. Z tych danych można sprawdzić, kto do kogo pisał.',
+        'A link represents contact in the chat. The data let you check who wrote to whom.'))
+
+    def phase_label(phase):
+        return PHASES_PL[phase] if PL else phase
+
+    st.subheader(T('A. Porównaj dwie fazy', 'A. Compare two phases'))
+    st.write(T('Sprawdź, w której fazie było więcej połączeń. Odszukaj w tabeli wiadomości jeden przykład kontaktu.',
+               'Find which phase has more links. Locate one example of a contact in the message table.'))
+    left, right = st.columns(2)
+    with left:
+        phase_a = st.selectbox(T('Faza A', 'Phase A'), PHASES,
+                              format_func=phase_label, key='m2_phase_a')
+    with right:
+        phases_b = [phase for phase in PHASES if phase != phase_a]
+        phase_b = st.selectbox(T('Faza B', 'Phase B'), phases_b, index=1,
+                              format_func=phase_label, key='m2_phase_b')
+    rows_a = filter_messages(phase_a)
+    rows_b = filter_messages(phase_b)
+    ga, gb = graph(rows_a), graph(rows_b)
+    ma, mb = measure(ga), measure(gb)
+    st.dataframe(pd.DataFrame([
+        (phase_label(phase), stats['participants'], stats['links'], f"{stats['density']:.2f}")
+        for phase, stats in ((phase_a, ma), (phase_b, mb))
+    ], columns=[T('Faza', 'Phase'), T('Osoby z połączeniami', 'People with links'),
+                T('Połączenia skierowane', 'Directed links'), T('Gęstość', 'Density')]),
+        hide_index=True, use_container_width=True)
+    st.caption(T(
+        'Gęstość to udział istniejących połączeń we wszystkich możliwych kierunkach między osobami '
+        'z co najmniej jednym połączeniem w danej fazie.',
+        'Density is the share of all possible directed links that exist among people with at least one link in that phase.'))
+    show_b = st.radio(T('Którą sieć obejrzeć?', 'Which network should be displayed?'),
+                      (False, True), format_func=lambda value: phase_label(phase_b if value else phase_a),
+                      horizontal=True, key='m2_show_b')
+    raw_graph, visible_rows = (gb, rows_b) if show_b else (ga, rows_a)
+    G = raw_graph.subgraph([node for node in raw_graph if raw_graph.degree(node) > 0]).copy()
+    positions = nx.spring_layout(G, seed=12, weight='weight', k=0.8)
+    st.plotly_chart(network_figure(G, positions=positions), use_container_width=True, key='m2_phase_network')
+    st.caption(T(
+        'Wykres pokazuje osoby z co najmniej jednym połączeniem. Linia łączy rozmówców. '
+        'Kierunek sprawdzisz w tabeli: od nadawcy do adresata.',
+        'The graph shows people with at least one link. Lines connect people who exchanged a message. '
+        'Check the table for direction: from sender to recipient.'))
+    with st.expander(T('Pokaż wiadomości w wyświetlanej fazie', 'Show messages in the displayed phase'), expanded=True):
+        st.dataframe(pd.DataFrame([
+            (row['id'], actor(row['sender']), actor(row['target']) if row['target'] else T('Cała grupa', 'Whole group'),
+             row['text_pl' if PL else 'text_en']) for row in visible_rows
+        ], columns=['ID', T('Nadawca', 'Sender'), T('Adresat', 'Recipient'), T('Wiadomość', 'Message')]),
+            hide_index=True, use_container_width=True)
+
+    st.subheader(T('B. Sprawdź, co zmienia brak jednej osoby', 'B. Test what changes when one person is absent'))
+    st.write(T('Wybierz osobę z wyświetlanej sieci. Zobacz, które połączenia znikałyby z modelu bez jej wiadomości '
+               'i odpowiedzi kierowanych do niej. Pozycje pozostałych osób na rysunku pozostają stałe.',
+               'Choose a person in the displayed network. See which links disappear when their messages '
+               'and those addressed to them are removed. Other people keep their positions in the diagram.'))
+    if G.number_of_nodes():
+        choices = [None, *sorted(G)]
+        who = st.selectbox(T('Osoba do wyłączenia', 'Person to remove'), choices,
+                           format_func=lambda value: actor(value) if value else T('Wybierz osobę', 'Choose a person'),
+                           key=f'm2_remove_{phase_b if show_b else phase_a}')
+        if who is not None:
+            lost = sorted((source, target) for source, target in G.edges if who in (source, target))
+            altered = G.copy()
+            altered.remove_node(who)
+            after = measure(altered)
+            st.write(T('Znikające połączenia:', 'Links removed:') + ' ' +
+                     ', '.join(f'{source} → {target}' for source, target in lost))
+            left, right = st.columns(2)
+            left.metric(T('Połączenia po zmianie', 'Links after removal'), after['links'], delta=-len(lost))
+            right.metric(T('Osoby z połączeniami po zmianie', 'People with links after removal'),
+                         after['participants'], delta=after['participants']-G.number_of_nodes())
+            st.plotly_chart(network_figure(altered, positions=positions), use_container_width=True, key='network_scenario')
+            st.caption(T('Pozostałe osoby mogą zostać na rysunku bez linii. Pokazujemy w ten sposób, kto został odłączony.',
+                         'Remaining people may appear without lines. This shows who became disconnected.'))
+
+    with st.form('m2_conclusion_form'):
+        conclusion = st.text_area(
+            T('Wniosek', 'Conclusion'),
+            value=st.session_state.get('m2_conclusion', ''),
+            help=T('Podaj obie fazy i liczby połączeń, ID jednej wiadomości oraz jedno połączenie utracone po wyłączeniu osoby.',
+                   'Give both phases and link counts, one message ID and one link lost when the person was removed.'),
+            max_chars=800,
+        )
+        saved = st.form_submit_button(T('Zapisz wniosek i zalicz misję', 'Save the conclusion and finish the mission'))
+    if saved:
+        if not conclusion.strip():
+            st.error(T('Zapisz wniosek z porównania i symulacji.', 'Write a conclusion from the comparison and simulation.'))
+        else:
+            st.session_state['m2_conclusion'] = conclusion.strip()
+            st.session_state['m2'] = True
+            st.success(T('Wniosek zapisany na czas tej sesji.', 'Conclusion saved for this session.'))
 
     with st.expander(T('📊 Dane rzeczywiste (wyłącznie zagregowana aktywność czasowa)', '📊 Real source (aggregate daily message activity only)')):
         try:
@@ -247,9 +332,6 @@ print(nx.density(G))""",language='python')
             st.caption(T('Uwaga: ten rzeczywisty wykres aktywności jest niezależny od powyższej symulowanej sieci.', 'Note: this real activity chart is independent of the synthetic network shown above.'))
         except FileNotFoundError:
             st.info(T('Zagregowane dane nie są dostępne.', 'Aggregated data not available.'))
-    st.markdown(T('**Eksperyment:** wybierz kolejno „Przygotowanie”, „Zagrożenie”, „Działania” i „Po kryzysie”. Porównaj liczbę połączeń. Czy więcej połączeń oznacza automatycznie lepszą współpracę?','**Experiment:** compare Preparation, Warning, Response and Recovery. Does a larger number of links automatically imply better cooperation?'))
-    if st.button(T('Zapisz wniosek i zalicz misję','Save insight and finish mission')):
-        st.session_state['m2']=True;st.success(T('Dobrze! Wnioski powinny uwzględniać to, jak zdefiniowano relację.','Great! Any conclusions must account for how a relationship was defined.'))
 
 elif page==menu[7]:
     intro(3,'Kto jest liderem? To zależy od definicji','Who is a leader? It depends on your definition','Porównaj aktywność, liczbę relacji oraz rolę łącznika w sieci.','Compare activity, number of links and brokerage roles in the network.')
