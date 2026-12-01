@@ -143,17 +143,23 @@ def open_coding_exercise(messages):
                          'Your coding was saved for this session.'))
 
 
-def network_figure(G,focus=None,highlight=None,positions=None):
+def network_figure(G,focus=None,highlight=None,positions=None,removed_node=None):
     pos=positions if positions is not None else nx.spring_layout(G,seed=12,weight='weight',k=0.8)
     xs,ys=[],[]
+    lost_x,lost_y=[],[]
     for a,b in G.edges():
-        xs += [pos[a][0],pos[b][0],None]
-        ys += [pos[a][1],pos[b][1],None]
+        edge_x, edge_y = (lost_x, lost_y) if removed_node in (a, b) else (xs, ys)
+        edge_x.extend([pos[a][0], pos[b][0], None])
+        edge_y.extend([pos[a][1], pos[b][1], None])
     fig=go.Figure()
     fig.add_trace(go.Scatter(x=xs,y=ys,mode='lines',line=dict(width=1.5,color='#a5bdc5'),hoverinfo='skip',showlegend=False))
+    if lost_x:
+        fig.add_trace(go.Scatter(x=lost_x,y=lost_y,mode='lines',
+                                 line=dict(width=3,color='#b23f38',dash='dash'),hoverinfo='skip',showlegend=False))
     colors=[]
     for n in G.nodes:
-        if n==focus: colors.append('#e58452')
+        if n==removed_node: colors.append('#b23f38')
+        elif n==focus: colors.append('#e58452')
         elif highlight and n in highlight: colors.append('#2a9d8f')
         else:colors.append('#3f79a6')
     fig.add_trace(go.Scatter(x=[pos[n][0] for n in G.nodes],y=[pos[n][1] for n in G.nodes],mode='markers+text',text=list(G.nodes),textposition='middle center',textfont=dict(color='white',size=13),marker=dict(size=[32+3*G.degree(n) for n in G.nodes],color=colors,line=dict(width=2,color='white')),customdata=[PEOPLE[n][1 if PL else 0] for n in G.nodes],hovertemplate='%{text}: %{customdata}<extra></extra>',showlegend=False))
@@ -286,10 +292,15 @@ elif page==menu[6]:
     positions = nx.spring_layout(G, seed=12, weight='weight', k=0.8)
     st.plotly_chart(network_figure(G, positions=positions), use_container_width=True, key='m2_phase_network')
     st.caption(T(
-        'Wykres pokazuje osoby z co najmniej jednym połączeniem. Linia łączy rozmówców. '
-        'Kierunek sprawdzisz w tabeli: od nadawcy do adresata.',
-        'The graph shows people with at least one link. Lines connect people who exchanged a message. '
-        'Check the table for direction: from sender to recipient.'))
+        'Wykres pokazuje osoby z co najmniej jednym połączeniem. Jedna linia może oznaczać kontakt w jedną '
+        'stronę lub w obie. Kierunek odczytasz z tabeli, od nadawcy do adresata.',
+        'The graph shows people with at least one link. A single line can represent contact in one or both '
+        'directions. Read the direction in the table from sender to recipient.'))
+    st.caption(T(
+        'Każdy wiersz tabeli to jedna wiadomość. Wpisy do całej grupy, takie jak wiadomość nr 1, '
+        'są w tabeli, ale pomijamy je przy rysowaniu połączeń między osobami.',
+        'Each row is one message. Posts to the entire group, such as message 1, are listed in the table '
+        'and excluded when drawing person-to-person links.'))
     with st.expander(T('Pokaż wiadomości w wyświetlanej fazie', 'Show messages in the displayed phase'), expanded=True):
         st.dataframe(pd.DataFrame([
             (row['id'], actor(row['sender']), actor(row['target']) if row['target'] else T('Cała grupa', 'Whole group'),
@@ -298,10 +309,10 @@ elif page==menu[6]:
             hide_index=True, use_container_width=True)
 
     st.subheader(T('B. Sprawdź, co zmienia brak jednej osoby', 'B. Test what changes when one person is absent'))
-    st.write(T('Wybierz osobę z wyświetlanej sieci. Zobacz, które połączenia znikałyby z modelu bez jej wiadomości '
-               'i odpowiedzi kierowanych do niej. Pozycje pozostałych osób na rysunku pozostają stałe.',
-               'Choose a person in the displayed network. See which links disappear when their messages '
-               'and those addressed to them are removed. Other people keep their positions in the diagram.'))
+    st.write(T('Wybierz osobę. W symulacji pomijamy wiadomości wysłane przez tę osobę i wiadomości do niej '
+               'adresowane. Porównaj tę samą fazę na dwóch schematach.',
+               'Choose a person. The simulation drops messages sent by or addressed to that person. '
+               'Compare the same phase in the two diagrams.'))
     if G.number_of_nodes():
         choices = [None, *sorted(G)]
         who = st.selectbox(T('Osoba do wyłączenia', 'Person to remove'), choices,
@@ -312,15 +323,28 @@ elif page==menu[6]:
             altered = G.copy()
             altered.remove_node(who)
             after = measure(altered)
-            st.write(T('Znikające połączenia:', 'Links removed:') + ' ' +
-                     ', '.join(f'{source} → {target}' for source, target in lost))
+            lost_links = ', '.join(f'**{source} → {target}**' for source, target in lost)
+            st.markdown(T(f'Znikają połączenia {lost_links}.', f'The following links disappear: {lost_links}.'))
             left, right = st.columns(2)
-            left.metric(T('Połączenia po zmianie', 'Links after removal'), after['links'], delta=-len(lost))
-            right.metric(T('Osoby z połączeniami po zmianie', 'People with links after removal'),
-                         after['participants'], delta=after['participants']-G.number_of_nodes())
-            st.plotly_chart(network_figure(altered, positions=positions), use_container_width=True, key='network_scenario')
-            st.caption(T('Pozostałe osoby mogą zostać na rysunku bez linii. Pokazujemy w ten sposób, kto został odłączony.',
-                         'Remaining people may appear without lines. This shows who became disconnected.'))
+            left.metric(T('Połączenia skierowane', 'Directed links'),
+                        f'{G.number_of_edges()} → {after["links"]}')
+            right.metric(T('Osoby z połączeniami', 'People with links'),
+                         f'{G.number_of_nodes()} → {after["participants"]}')
+            before_col, after_col = st.columns(2)
+            with before_col:
+                st.markdown(T('**Przed wyłączeniem**', '**Before removal**'))
+                st.caption(T('Czerwone kółko to wybrana osoba. Przerywane linie pokazują kontakty, które znikną.',
+                             'The red circle marks the selected person. Dashed lines show the contacts that will disappear.'))
+                before_figure = network_figure(G, positions=positions, removed_node=who)
+                st.plotly_chart(before_figure, use_container_width=True, key='m2_before_removal')
+            with after_col:
+                st.markdown(T('**Po wyłączeniu**', '**After removal**'))
+                st.caption(T('Pozostałe osoby są w tych samych miejscach. Kółko bez linii oznacza osobę, '
+                             'która straciła wszystkie połączenia w tej fazie.',
+                             'Remaining people stay in the same positions. A circle without lines marks '
+                             'a person who lost all their links in this phase.'))
+                st.plotly_chart(network_figure(altered, positions=positions),
+                                use_container_width=True, key='network_scenario')
 
     with st.form('m2_conclusion_form'):
         conclusion = st.text_area(
