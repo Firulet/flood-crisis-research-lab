@@ -306,7 +306,7 @@ Zdanie „Woda jest już przy drzwiach” może przekazywać informację i ostrz
 
 #### Jak działa TextBlob?
 
-Domyślny analizator **PatternAnalyzer** korzysta ze słownika i reguł. Szuka rozpoznawalnych słów i wyrażeń oraz oblicza ich łączny wkład w **biegunowość** tekstu. Wynik mieści się między −1 a +1. W zestawieniu z artykułu wyniki przedstawiono w trzech kategoriach: negatywnej, neutralnej i pozytywnej.
+Domyślny analizator **PatternAnalyzer** korzysta ze słownika i reguł. Szuka rozpoznawalnych słów i wyrażeń oraz oblicza ich łączny wkład w **biegunowość** tekstu. Surowy wynik biegunowości w TextBlob mieści się między **−1 a +1**. W artykule wyniki TextBlob zestawiono w trzech kategoriach: negatywnej, neutralnej i pozytywnej.
 
 Reguły mogą uwzględniać najbliższe otoczenie słowa. Na przykład w angielskim *good* ma dodatni wydźwięk, a *not good* zawiera negację, która zmienia jego ocenę. Wynik bliski zera może się pojawić zarówno wtedy, gdy tekst zawiera niewiele rozpoznawalnych ocen, jak i wtedy, gdy dodatnie i ujemne oceny się równoważą. Polski tekst w przykładach poniżej ilustruje mechanizm. Domyślny analizator jest przeznaczony do tekstów angielskich.
 
@@ -317,13 +317,15 @@ Transformer to architektura, czyli sposób zbudowania modelu. BERT wykorzystuje 
 Podczas treningu wstępnego BERT uczył się m.in. uzupełniać zasłonięte tokeny. W zdaniu „Mieszkańcy poczuli […] gdy potwierdzono koniec zagrożenia” słowa po luce pomagają przewidzieć np. „ulgę”. Dostosowanie modelu do klasyfikacji sentymentu polega na uczeniu go przypisywania etykiet na podstawie przykładów. Konkretna wersja klasyfikatora może mieć np. trzy lub pięć kategorii.
 
 W porównaniu ze słownikiem i lokalnymi regułami zmienia się sposób oceny. Model może użyć **wyuczonych zależności w całym podanym tekście**. Odpowiedź „Tak, już jest” może oznaczać ulgę po pytaniu o przyjazd pomocy albo niepokój po pytaniu o wodę w piwnicy. Wskazówki z poprzedniej wiadomości są dostępne, jeśli podano ją modelowi razem z odpowiedzią.
+
+**Skala w artykule (s. 157–158).** Wykres zmian w czasie wykorzystuje przekształcone wyniki klasyfikacji BERT. Na potrzeby tego wykresu wyniki odwzorowano na skalę **od −2 (bardzo negatywny) do +2 (bardzo pozytywny)**.
 ""","""### Theory: TextBlob, BERT and the role of context
 
 “The water has reached the front door” can give information and serve as a warning. **Sentiment** describes the tone of a text. **Communicative function** describes what an utterance does, such as informing, warning, requesting help or mobilising people. When studying an author’s emotions, sentiment labels are one possible source of evidence.
 
 #### How does TextBlob work?
 
-The default **PatternAnalyzer** uses a lexicon and rules. It looks for recognised words and expressions and combines their contributions into a **polarity** score between −1 and +1. The published comparison reports the scores in three categories: negative, neutral and positive.
+The default **PatternAnalyzer** uses a lexicon and rules. It looks for recognised words and expressions and combines their contributions into a raw **polarity** score between **−1 and +1**. The chapter reports the TextBlob results in three categories: negative, neutral and positive.
 
 Rules can use a word’s immediate surroundings. For example, *good* has positive tone, and the negation in *not good* can change its contribution to the score. A score close to zero can arise when the text contains few recognised evaluations or when positive and negative evaluations balance each other. The default analyser is intended for English texts.
 
@@ -334,6 +336,8 @@ A Transformer is a model architecture. BERT uses **self-attention**, so a repres
 During pre-training, one task BERT learned was to predict masked tokens. In “Residents felt […] once officials confirmed the danger had passed”, words after the gap suggest an answer such as “relief”. Adapting the model for sentiment classification involves training it to assign labels from examples. A particular classifier may use three categories, five, or another set.
 
 Compared with a lexicon and local rules, the classification can draw on **learned relationships throughout the supplied text**. The reply “Yes, it has” can suggest relief after a question about help arriving or concern after a question about water reaching the basement. The earlier message is available as evidence when it is included in the model’s input.
+
+**Scale used in the chapter (pp. 157–158).** The chart of changes over time uses transformed BERT classification results. For that chart, the results were mapped to a scale from **−2 (very negative) to +2 (very positive)**.
 """, pl))
 
     st.markdown(T("""#### Sześć fikcyjnych wiadomości z czatu
