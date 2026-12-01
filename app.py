@@ -258,6 +258,22 @@ elif page==menu[6]:
     ], columns=[T('Faza', 'Phase'), T('Osoby z połączeniami', 'People with links'),
                 T('Połączenia skierowane', 'Directed links'), T('Gęstość', 'Density')]),
         hide_index=True, use_container_width=True)
+    st.markdown(T(
+        '**Osoby z połączeniami** to osoby, które w tej fazie wysłały lub otrzymały co najmniej jedną '
+        'wiadomość adresowaną do konkretnej osoby. Każdą osobę liczymy raz.\n\n'
+        '**Połączenia skierowane** liczą różne pary nadawca → adresat w tej fazie. Jeśli B napisze do H '
+        'trzy razy, to jeden kontakt **B → H**. Jeśli H odpisze, dochodzi drugi kontakt **H → B**. '
+        'To nadal dwie osoby. Wiadomości do całej grupy pomijamy w obu kolumnach.',
+        '**People with links** are those who sent or received at least one message addressed to a '
+        'specific person in that phase. Each person is counted once.\n\n'
+        '**Directed links** count distinct sender → recipient pairs in that phase. If B writes to H '
+        'three times, that counts as one link **B → H**. If H replies, that adds a second link **H → B**. '
+        'The number of people is still two. Messages to the whole group are excluded from both columns.'))
+    st.info(T(
+        f'W fazie „{phase_label(phase_a)}” wartość **{ma["links"]}** w kolumnie „Połączenia skierowane” '
+        f'to liczba różnych par nadawca → adresat wśród **{ma["participants"]}** osób z połączeniami.',
+        f'In the “{phase_label(phase_a)}” phase, **{ma["links"]}** in the “Directed links” column '
+        f'is the number of distinct sender → recipient pairs among the **{ma["participants"]}** people with links.'))
     st.caption(T(
         'Gęstość to udział istniejących połączeń we wszystkich możliwych kierunkach między osobami '
         'z co najmniej jednym połączeniem w danej fazie.',
