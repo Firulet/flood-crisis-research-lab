@@ -304,9 +304,18 @@ def sentiment_theory(pl):
 
 Zdanie „Woda jest już przy drzwiach” może przekazywać informację i ostrzegać. **Sentyment** opisuje wydźwięk tekstu. **Funkcja wypowiedzi** mówi, co ona robi w rozmowie, np. informuje, ostrzega, prosi o pomoc lub mobilizuje. Gdy badamy emocje autora, same etykiety sentymentu są jedną z możliwych wskazówek.
 
+#### Dwie skale w porównaniu
+
+| Wynik | Skala |
+|---|---|
+| **Wykres zmian sentymentu w artykule** (BERT, il. 4, s. 157–158) | **−2 do +2** |
+| Surowa biegunowość zwracana przez TextBlob | −1 do +1 |
+
+**Kategorie sentymentu są umowne.** Ich liczbę i sposób przypisywania ustala się dla danego badania lub modelu. Można użyć trzech kategorii albo pięciu, jeśli chce się dodatkowo rozróżnić siłę wydźwięku. Gdy kategorie tworzy się z wyniku liczbowego, można uznać za neutralny wynik równy zero albo cały przedział wokół zera. Wybór tej reguły może zmienić odsetek wiadomości oznaczonych jako neutralne.
+
 #### Jak działa TextBlob?
 
-Domyślny analizator **PatternAnalyzer** korzysta ze słownika i reguł. Szuka rozpoznawalnych słów i wyrażeń oraz oblicza ich łączny wkład w **biegunowość** tekstu. Surowy wynik biegunowości w TextBlob mieści się między **−1 a +1**. W artykule wyniki TextBlob zestawiono w trzech kategoriach: negatywnej, neutralnej i pozytywnej.
+Domyślny analizator **PatternAnalyzer** korzysta ze słownika i reguł. Szuka rozpoznawalnych słów i wyrażeń oraz oblicza ich łączny wkład w **biegunowość** tekstu. W artykule wyniki TextBlob zestawiono w trzech kategoriach: negatywnej, neutralnej i pozytywnej.
 
 Reguły mogą uwzględniać najbliższe otoczenie słowa. Na przykład w angielskim *good* ma dodatni wydźwięk, a *not good* zawiera negację, która zmienia jego ocenę. Wynik bliski zera może się pojawić zarówno wtedy, gdy tekst zawiera niewiele rozpoznawalnych ocen, jak i wtedy, gdy dodatnie i ujemne oceny się równoważą. Polski tekst w przykładach poniżej ilustruje mechanizm. Domyślny analizator jest przeznaczony do tekstów angielskich.
 
@@ -318,14 +327,23 @@ Podczas treningu wstępnego BERT uczył się m.in. uzupełniać zasłonięte tok
 
 W porównaniu ze słownikiem i lokalnymi regułami zmienia się sposób oceny. Model może użyć **wyuczonych zależności w całym podanym tekście**. Odpowiedź „Tak, już jest” może oznaczać ulgę po pytaniu o przyjazd pomocy albo niepokój po pytaniu o wodę w piwnicy. Wskazówki z poprzedniej wiadomości są dostępne, jeśli podano ją modelowi razem z odpowiedzią.
 
-**Skala w artykule (s. 157–158).** Wykres zmian w czasie wykorzystuje przekształcone wyniki klasyfikacji BERT. Na potrzeby tego wykresu wyniki odwzorowano na skalę **od −2 (bardzo negatywny) do +2 (bardzo pozytywny)**.
+**Jak powstała skala na wykresie?** Na potrzeby ilustracji 4 wyniki klasyfikacji BERT przeliczono na wartości liczbowe. Dolny kraniec oznacza wydźwięk bardzo negatywny, a górny bardzo pozytywny.
 ""","""### Theory: TextBlob, BERT and the role of context
 
 “The water has reached the front door” can give information and serve as a warning. **Sentiment** describes the tone of a text. **Communicative function** describes what an utterance does, such as informing, warning, requesting help or mobilising people. When studying an author’s emotions, sentiment labels are one possible source of evidence.
 
+#### Two scales in the comparison
+
+| Result | Scale |
+|---|---|
+| **Sentiment over time in the chapter** (BERT, Fig. 4, pp. 157–158) | **−2 to +2** |
+| Raw polarity returned by TextBlob | −1 to +1 |
+
+**Sentiment categories are conventions.** The number of categories and the rules for assigning them are defined for a particular study or model. You can use three categories, or five to distinguish degrees of intensity. When turning a numeric score into categories, neutral might mean exactly zero or a range around zero. That choice can change the share of messages labelled neutral.
+
 #### How does TextBlob work?
 
-The default **PatternAnalyzer** uses a lexicon and rules. It looks for recognised words and expressions and combines their contributions into a raw **polarity** score between **−1 and +1**. The chapter reports the TextBlob results in three categories: negative, neutral and positive.
+The default **PatternAnalyzer** uses a lexicon and rules. It looks for recognised words and expressions and combines their contributions into a raw **polarity** score. The chapter reports the TextBlob results in three categories: negative, neutral and positive.
 
 Rules can use a word’s immediate surroundings. For example, *good* has positive tone, and the negation in *not good* can change its contribution to the score. A score close to zero can arise when the text contains few recognised evaluations or when positive and negative evaluations balance each other. The default analyser is intended for English texts.
 
@@ -337,7 +355,7 @@ During pre-training, one task BERT learned was to predict masked tokens. In “R
 
 Compared with a lexicon and local rules, the classification can draw on **learned relationships throughout the supplied text**. The reply “Yes, it has” can suggest relief after a question about help arriving or concern after a question about water reaching the basement. The earlier message is available as evidence when it is included in the model’s input.
 
-**Scale used in the chapter (pp. 157–158).** The chart of changes over time uses transformed BERT classification results. For that chart, the results were mapped to a scale from **−2 (very negative) to +2 (very positive)**.
+**How was the chart scale constructed?** The BERT classification results were converted to numeric values for Figure 4. The lower end represents very negative tone, and the upper end very positive tone.
 """, pl))
 
     st.markdown(T("""#### Sześć fikcyjnych wiadomości z czatu
