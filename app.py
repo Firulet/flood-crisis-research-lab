@@ -8,7 +8,6 @@ import networkx as nx
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-import streamlit.components.v1 as components
 from research_modules import reading, survey, public_comments, comparison
 
 from engine import (PEOPLE, PHASES, PHASES_PL, records, graph, measure,
@@ -45,34 +44,6 @@ MENU_PL=['Start: Twoja misja','📖 Teoria: przeczytaj','📊 Prawdziwe ankiety'
 MENU_EN=['Start: Your mission','📖 Theory: read first','📊 Real surveys','🌐 Online comments','🔬 Methods in the paper','1. Read the messages','2. Build the network','3. Find the leaders','4. Game: Crisis decisions','5. Sentiment studio','6. Research report']
 menu=MENU_PL if PL else MENU_EN
 page=st.sidebar.radio(T('Wybierz etap gry','Select a mission'),menu,index=0)
-
-# Streamlit keeps the page's scroll position when a sidebar radio widget
-# triggers a rerun. Reset it only when the chapter or language changes,
-# not when a user adjusts sliders or answers questions within one chapter.
-current_view = (LANG, menu.index(page))
-previous_view = st.session_state.get('_last_opened_view')
-st.session_state['_last_opened_view'] = current_view
-if previous_view is not None and previous_view != current_view:
-    # This lightweight embedded component scrolls the parent Streamlit app
-    # container. Delayed retries accommodate Streamlit's rerendering cycle.
-    components.html("""<script>
-    (() => {
-      const jumpToTop = () => {
-        try {
-          const doc = window.parent.document;
-          const candidates = [
-            doc.querySelector('[data-testid="stAppViewContainer"]'),
-            doc.querySelector('[data-testid="stMain"]'),
-            doc.querySelector('section.main')
-          ].filter(Boolean);
-          candidates.forEach(el => { el.scrollTop = 0; el.scrollTo?.({top: 0, behavior: 'instant'}); });
-          doc.scrollingElement?.scrollTo({top: 0, behavior: 'instant'});
-          window.parent.scrollTo(0, 0);
-        } catch (_err) { /* Streamlit container may restrict frame access. */ }
-      };
-      [0, 80, 250, 520].forEach(ms => setTimeout(jumpToTop, ms));
-    })();
-    </script>""", height=0)
 st.sidebar.divider()
 st.sidebar.caption(T('Misje sieciowe: 34 symulowane wiadomości i 12 fikcyjnych ról. Dodatkowe rozdziały: opublikowane wyniki Pew i prawdziwe komentarze GoEmotions pobierane z oficjalnego źródła. Nie publikujemy prywatnego czatu.', 'Network missions: 34 synthetic messages and 12 fictional roles. Additional chapters: published Pew results and real GoEmotions comments loaded from the official source. No private chat is published.'))
 st.sidebar.progress(sum(st.session_state.get(k,False) for k in ['m1','m2','m3','m4','m5','m6'])/6,text=T('Ukończone misje (część gry)','Completed game missions'))
@@ -86,6 +57,91 @@ EMOTION_EN={'concern':'Concern','positive':'Positive tone','negative':'Negative 
 def role_text(r):return (ROLE_LABEL_PL if PL else ROLE_LABEL_EN).get(r,r)
 def emotion_text(r):return (EMOTION_PL if PL else EMOTION_EN).get(r,r)
 def actor(a):return f'{a} · {PEOPLE[a][1 if PL else 0]}'
+
+def open_coding_exercise(messages):
+    """Build a codebook from one set of messages and apply it to a second set."""
+    by_id = {message['id']: message for message in messages}
+    text_key = 'text_pl' if PL else 'text_en'
+    state = st.session_state
+    saved_codebook = state.get('m1_codebook', ())
+
+    st.subheader(T('A. Stwórz własny klucz kodowania', 'A. Create your own codebook'))
+    st.write(T(
+        'Przeczytaj cztery fikcyjne wiadomości. Wymyśl trzy kody opisujące, co nadawcy robią za pomocą tekstu. '
+        'Każdemu kodowi nadaj nazwę i dopisz regułę: kiedy go stosujesz, a kiedy wybierasz inny.',
+        'Read four fictional messages. Invent three codes for what the writers are doing with their words. '
+        'Name each code and explain when to use it and when to choose another.'))
+    for message_id in (1, 4, 8, 12):
+        st.write(f'#{message_id} · {by_id[message_id][text_key]}')
+    with st.form('m1_codebook_form'):
+        draft = []
+        for i in range(3):
+            name, rule = saved_codebook[i] if saved_codebook else ('', '')
+            left, right = st.columns([1, 2])
+            with left:
+                name = st.text_input(T(f'Nazwa kodu {i + 1}', f'Code {i + 1} name'),
+                                     value=name, max_chars=60, key=f'm1_code_name_{i}')
+            with right:
+                rule = st.text_input(T(f'Reguła użycia kodu {i + 1}', f'When to use code {i + 1}'),
+                                     value=rule, max_chars=250, key=f'm1_code_rule_{i}')
+            draft.append((' '.join(name.split()), rule.strip()))
+        save = st.form_submit_button(T('Zapisz klucz i przejdź do B', 'Save the codebook and go to B'))
+    if save:
+        if any(not name or not rule for name, rule in draft):
+            st.error(T('Uzupełnij wszystkie trzy nazwy i reguły.', 'Fill in all three names and rules.'))
+        elif len({name.casefold() for name, _ in draft}) != 3:
+            st.error(T('Nadaj kodom trzy różne nazwy.', 'Use three distinct code names.'))
+        elif tuple(draft) != saved_codebook:
+            saved_codebook = tuple(draft)
+            state['m1_codebook'] = saved_codebook
+            state['m1_codebook_revision'] = state.get('m1_codebook_revision', 0) + 1
+            state.pop('m1_own_coding_answers', None)
+            state.pop('m1_own_coding_reason', None)
+            state['m1'] = False
+            st.success(T('Klucz zapisany. W części B zobaczysz swoje trzy kody.',
+                         'Codebook saved. Your three codes are now available in B.'))
+
+    st.subheader(T('B. Zakoduj nowe wiadomości', 'B. Code new messages'))
+    if not saved_codebook:
+        st.caption(T('Najpierw zapisz swój klucz w części A.', 'Save your codebook in A first.'))
+        return
+
+    st.write(T(
+        'Wybierz po jednym kodzie głównym. Gdy wiadomość pełni dwie funkcje, zdecyduj, która dominuje. '
+        'W uzasadnieniu podaj numer jednej trudnej wiadomości i zacytuj fragment, który wpłynął na wybór.',
+        'Choose one main code per message. If a message does two things, decide which function dominates. '
+        'In your explanation, give the ID of one difficult message and quote the words that guided you.'))
+    options = (None, 0, 1, 2)
+    answers = state.get('m1_own_coding_answers', {})
+    revision = state.get('m1_codebook_revision', 0)
+    with st.form(f'm1_apply_codebook_{revision}'):
+        choices = {}
+        for message_id in (7, 11, 18, 31):
+            st.write(f'#{message_id} · {by_id[message_id][text_key]}')
+            choices[message_id] = st.selectbox(
+                T(f'Kod główny dla #{message_id}', f'Main code for #{message_id}'),
+                options=options, index=options.index(answers.get(message_id)),
+                format_func=lambda value: (
+                    T('Wybierz swój kod', 'Choose your code') if value is None
+                    else saved_codebook[value][0]
+                ),
+                key=f'm1_apply_{revision}_{message_id}',
+            )
+        reason = st.text_area(T('Uzasadnienie trudnej decyzji', 'Explain a difficult decision'),
+                              value=state.get('m1_own_coding_reason', ''), height=90,
+                              key=f'm1_apply_reason_{revision}')
+        submit = st.form_submit_button(T('Zapisz kodowanie', 'Save coding'))
+    if submit:
+        if any(choice is None for choice in choices.values()) or not reason.strip():
+            st.error(T('Przypisz kod każdej wiadomości i uzasadnij jedną decyzję.',
+                       'Assign a code to every message and explain one decision.'))
+        else:
+            state['m1_own_coding_answers'] = choices
+            state['m1_own_coding_reason'] = reason.strip()
+            state['m1'] = True
+            st.success(T('Kodowanie zapisane na czas tej sesji.',
+                         'Your coding was saved for this session.'))
+
 
 def network_figure(G,focus=None,highlight=None):
     pos=nx.spring_layout(G,seed=12,weight='weight',k=0.8)
@@ -132,19 +188,22 @@ elif page==menu[0]:
 elif page==menu[5] or st.session_state.pop('goto',None)==1:
     intro(1,'Czytaj jak socjolog, nie jak automat','Read like a sociologist, not a machine','Odróżnij funkcję wiadomości od emocji i sprawdź, czego nie wiemy o autorze.','Separate the communicative function from emotional tone and identify missing context.')
     help_def('**Funkcja komunikacyjna** to rola, jaką pełni wiadomość w rozmowie: może prosić o pomoc, informować, koordynować lub wspierać. **Sentyment** to emocjonalny wydźwięk: pozytywny, negatywny albo neutralny. To dwie różne rzeczy.','**Communicative function** is what a message does: request help, share facts, coordinate or support. **Sentiment** is its positive, negative or neutral tone. They are different things.')
-    selected=st.selectbox(T('Wybierz przykładową wiadomość','Select a sample message'),[9,10,11,18,23,28],format_func=lambda n:f'#{n} — '+next(r['text_pl' if PL else 'text_en'] for r in RS if r['id']==n))
-    r=next(r for r in RS if r['id']==selected)
-    st.info(r['text_pl' if PL else 'text_en'])
-    answers=list(ROLE_LABEL_PL if PL else ROLE_LABEL_EN)
-    pick=st.selectbox(T('Jaką funkcję pełni ta wiadomość?','What is the function of this message?'),answers,format_func=role_text,index=0)
-    pick_em=st.selectbox(T('Jaki ma wydźwięk?','What is its emotional tone?'),list(EMOTION_PL if PL else EMOTION_EN),format_func=emotion_text)
-    if st.button(T('Sprawdź i wyjaśnij','Check and explain'),type='primary'):
-        if pick==r['role']:st.success(T('Tak: funkcja komunikacyjna jest zgodna z etykietą scenariusza.','Yes: the communication function matches the scenario label.'))
-        else:st.warning(T('Porównaj swój wybór z proponowanym kodowaniem. To zadanie interpretacyjne, nie test psychologiczny.','Compare your choice with the suggested coding. This is an interpretive task, not a psychological test.'))
-        st.write(T('Przykładowa etykieta funkcji: ','Suggested function label: ')+role_text(r['role']))
-        st.write(T('Przykładowy wydźwięk: ','Suggested tone: ')+emotion_text(r['emotion']))
-        st.caption(T('Etykiety są opracowane dydaktycznie; nie pochodzą z ręcznej anotacji rzeczywistego czatu.','Labels were authored for teaching; they are not annotations from the original chat.'))
-        st.session_state['m1']=True
+    open_coding_exercise(RS)
+    if st.session_state.get('m1_own_coding_answers'):
+        with st.expander(T('C. Porównaj z gotowymi etykietami na innych wiadomościach',
+                           'C. Compare with suggested labels on other messages')):
+            selected=st.selectbox(T('Wybierz przykładową wiadomość','Select a sample message'),[9,10,23,28],format_func=lambda n:f'#{n} — '+next(r['text_pl' if PL else 'text_en'] for r in RS if r['id']==n))
+            r=next(r for r in RS if r['id']==selected)
+            st.info(r['text_pl' if PL else 'text_en'])
+            answers=list(ROLE_LABEL_PL if PL else ROLE_LABEL_EN)
+            pick=st.selectbox(T('Jaką funkcję pełni ta wiadomość?','What is the function of this message?'),answers,format_func=role_text,index=0)
+            pick_em=st.selectbox(T('Jaki ma wydźwięk?','What is its emotional tone?'),list(EMOTION_PL if PL else EMOTION_EN),format_func=emotion_text)
+            if st.button(T('Sprawdź i wyjaśnij','Check and explain'),type='primary'):
+                if pick==r['role'] and pick_em==r['emotion']:st.success(T('Funkcja i wydźwięk są zgodne z przykładowymi etykietami.','Both function and tone match the suggested labels.'))
+                else:st.warning(T('Porównaj swój wybór z proponowanym kodowaniem. To zadanie interpretacyjne, nie test psychologiczny.','Compare your choice with the suggested coding. This is an interpretive task, not a psychological test.'))
+                st.write(T('Przykładowa etykieta funkcji: ','Suggested function label: ')+role_text(r['role']))
+                st.write(T('Przykładowy wydźwięk: ','Suggested tone: ')+emotion_text(r['emotion']))
+                st.caption(T('Etykiety są opracowane dydaktycznie; nie pochodzą z ręcznej anotacji rzeczywistego czatu.','Labels were authored for teaching; they are not annotations from the original chat.'))
     st.markdown(T('**Pytanie badawcze:** Czy samo policzenie pozytywnych i negatywnych słów wystarczy, aby rozpoznać, czy wiadomość pomaga organizować grupę?','**Research question:** Is counting positive and negative words enough to know whether a message helps organize the group?'))
 
 elif page==menu[6]:
