@@ -697,18 +697,79 @@ elif page==menu[10]:
     st.write(T('**Podstawowe wyniki symulacji:**','**Basic simulation results:**'))
     c1,c2,c3=st.columns(3);c1.metric(T('Postacie','Actors'),len(PEOPLE));c2.metric(T('Wiadomości','Messages'),len(RS));c3.metric(T('Relacje','Links'),mm['links'])
     st.write(T('**Uwaga:** są to wyniki nowej fikcyjnej gry, nie wyniki z artykułu ani z oryginalnej grupy WhatsApp.','**Note:** these are results of the fictional game, not results from the paper or the original WhatsApp group.'))
-    st.markdown(T('### Porównanie z autorskim badaniem (niezależny materiał)','### Comparison with the published case study (separate source)'))
-    st.write(T('W artykule B. Dyczek w analizie TextBlob: 93,82% komunikatów sklasyfikowano jako neutralne, 5,73% jako pozytywne, 0,45% jako negatywne. **Nie są to wyniki naszej gry.** Rozkład klas nie dowodzi sam w sobie poprawności modelu ani braku emocji.','In B. Dyczek’s paper, TextBlob labelled 93.82% of messages neutral, 5.73% positive and 0.45% negative. **These numbers are not game results.** The distribution alone does not establish model accuracy or absence of emotion.'))
+    st.subheader(T('Dwie lektury do raportu', 'Two readings for the report'))
+    st.write(T(
+        'W raporcie oprzyj obserwacje na wynikach symulacji. W interpretacji odwołaj się do jednego wniosku '
+        'z poniższych lektur i wyjaśnij, jak pomaga Ci zrozumieć wynik.',
+        'Base your observations on the simulation results. In your interpretation, draw on one idea from '
+        'the readings below and explain how it helps you understand the result.'))
+    book_url = 'https://wuwr.eu/wp-content/uploads/2025/12/buraczewski-i-inni-bad-ai_ebook.pdf'
+    st.markdown(T('#### 1. Berenika Dyczek — komunikacja podczas zagrożenia powodziowego',
+                  '#### 1. Berenika Dyczek — communication during the flood threat'))
+    st.markdown(T(
+        '**Co badano?** Wiadomości z grupy WhatsApp utworzonej w celu organizowania pomocy podczas '
+        'zagrożenia powodziowego we Wrocławiu w 2024 r. Autorka porównała wyniki analizy sentymentu '
+        'za pomocą TextBlob i BERT-u oraz przyjrzała się funkcjom wypowiedzi, takim jak informowanie, '
+        'mobilizowanie i koordynowanie działań.\n\n'
+        '**Co pokazała analiza?** TextBlob przypisał etykietę neutralną 93,82% wiadomości. W analizie BERT-em '
+        'odsetek wyniósł 18,4%, a najczęstszą z pięciu klas była „bardzo negatywna” (38,8%). '
+        'Taka różnica pokazuje, jak wybór narzędzia i etykiet zmienia obraz tego samego czatu. '
+        'Żeby porównać trafność, trzeba byłoby sprawdzić wyniki obu metod na tej samej próbce wiadomości '
+        'ocenionych według wspólnych zasad. W części o liderach autorka uwzględniła aktywność, wydźwięk '
+        'oraz funkcję i styl wypowiedzi. W raporcie możesz wykorzystać to podejście, sprawdzając, '
+        'jakie zadania postać proponuje i jak reagują na to inni.',
+        '**What was studied?** The messages came from a WhatsApp group set up to organise help during the '
+        '2024 flood threat in Wrocław. Dyczek compared TextBlob and BERT sentiment results and looked at '
+        'what messages did, such as informing people, mobilising volunteers and coordinating action.\n\n'
+        '**What did the analysis show?** TextBlob labelled 93.82% of messages neutral. With BERT, 18.4% were '
+        'neutral and “very negative” was the most frequent of five categories (38.8%). This shows how the '
+        'tool and its label set shape the picture of the same chat. Comparing accuracy would require '
+        'checking both methods on the same set of messages assessed using common criteria. To identify '
+        'leaders, the chapter combined activity, sentiment and the function and style of messages. In your '
+        'report, you can use that approach by looking at the tasks a character proposes and how others respond.'))
+    st.caption(T(
+        f'B. Dyczek (2025), *Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki '
+        f'komunikacji w grupach WhatsApp w czasie kryzysu*. W: *Bad AI. Nauka w erze sztucznej inteligencji*, '
+        f's. 141–166. [Przeczytaj rozdział w e-booku wydawcy]({book_url}#page=141).',
+        f'B. Dyczek (2025), *Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki '
+        f'komunikacji w grupach WhatsApp w czasie kryzysu*. In *Bad AI. Nauka w erze sztucznej inteligencji*, '
+        f'pp. 141–166. [Read the chapter in the publisher’s ebook (Polish)]({book_url}#page=141).'))
+    st.markdown(T('#### 2. Paweł Rychlikowski — jak modele językowe wykorzystują kontekst',
+                  '#### 2. Paweł Rychlikowski — how language models use context'))
+    st.markdown(T(
+        'Rozdział wyjaśnia dwie metody uczenia modeli językowych. Model autoregresywny przewiduje kolejny '
+        'fragment tekstu na podstawie tego, co już przeczytał. Model maskowany uczy się uzupełniać lukę, '
+        'korzystając ze słów przed nią i po niej. Rychlikowski pokazuje też, że modele wytrenowane w ten sposób '
+        'można przystosować do zadań takich jak klasyfikacja całych tekstów.\n\n'
+        '**Jak wykorzystać to w raporcie?** Przeczytaj fragment „Maskowany model językowy” (s. 127–128). '
+        'Zastanów się, jak interpretacja krótkiej odpowiedzi na czacie zmieni się po przeczytaniu wcześniejszej '
+        'wiadomości. Model może korzystać z tych słów, które znajdą się w podanym mu tekście. Jeżeli analizujesz '
+        'wiadomości osobno, wcześniejsze wpisy pozostają poza tym kontekstem.',
+        'The chapter explains two ways to train language models. An autoregressive model predicts the next '
+        'piece of text from what it has already read. A masked model learns to fill a gap using the words '
+        'on both sides. Rychlikowski also explains how models trained this way can be adapted to tasks '
+        'such as classifying whole texts.\n\n'
+        '**How can you use it in the report?** Read “Maskowany model językowy” (pp. 127–128). Consider how '
+        'reading the previous message could change the interpretation of a short chat reply. A model can '
+        'use the words supplied as input. When messages are analysed individually, earlier posts fall '
+        'outside that context.'))
+    st.caption(T(
+        f'P. Rychlikowski (2025), *O modelach językowych i ich zastosowaniach*. W: *Bad AI. Nauka w erze '
+        f'sztucznej inteligencji*, s. 123–140. [Przeczytaj rozdział w e-booku wydawcy]({book_url}#page=123).',
+        f'P. Rychlikowski (2025), *O modelach językowych i ich zastosowaniach*. In *Bad AI. Nauka w erze '
+        f'sztucznej inteligencji*, pp. 123–140. [Read the chapter in the publisher’s ebook (Polish)]({book_url}#page=123).'))
     a=st.text_area(T('1. Jakie są Twoje obserwacje?','1. What do you observe?'),height=100,placeholder=T('Zapisz 2–3 zdania, np. na podstawie grafu.','Write 2–3 sentences grounded in the network.'))
     b=st.text_area(T('2. Jak wyjaśnisz wynik socjologicznie?','2. How do you interpret the result sociologically?'),height=100,placeholder=T('Współpraca, normy, zaufanie, wsparcie...','Cooperation, norms, trust, support...'))
     c=st.text_area(T('3. Jakie są ograniczenia?','3. What are the limitations?'),height=100,placeholder=T('Symulowane dane, definicja relacji, brak wiedzy o zachowaniach offline...','Synthetic data, tie definition, missing offline behaviour...'))
     worked_example(
         '**Obserwacja.** W fazie działań widać 10 połączeń skierowanych, a w przygotowaniach 7. '
         '**Interpretacja.** W fazie działań w wymianę wiadomości adresowanych do konkretnych osób włączyło się więcej '
-        'postaci, co może wskazywać na szerszą koordynację. **Ograniczenie.** To symulacja czatu. '
+        'postaci, co może wskazywać na szerszą koordynację. Za Dyczek (2025, s. 158–159) sprawdziłabym także, '
+        'czy wiadomości zawierają prośby o pomoc lub ustalenia dotyczące zadań. **Ograniczenie.** To symulacja czatu. '
         'Żeby sprawdzić, czy zorganizowano więcej pomocy poza czatem, potrzebne byłyby dane o działaniach mieszkańców.',
         '**Observation.** There were 10 directed links during response and 7 during preparation. '
         '**Interpretation.** More characters took part in person-to-person contact during response, suggesting wider coordination. '
+        'Following Dyczek (2025, pp. 158–159), I would check for requests for help and messages assigning tasks. '
         '**Limitation.** The chat is simulated. Evidence about residents’ actions would be needed to see whether more help was organised offline.', PL)
     if st.button(T('Sprawdź kompletność raportu','Check report completeness'),type='primary'):
         if all(len(x.strip())>=30 for x in [a,b,c]):
