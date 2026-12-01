@@ -229,8 +229,36 @@ print(len(df))''',language='python')
 minimum = {x}
 filtered = data[data["label_list"].apply(len) >= minimum]
 print(len(filtered))''',pl)
-    st.markdown(T('**Zadanie:** Wybierz komentarz z dwiema etykietami. Czy oba oznaczenia są dla Ciebie przekonujące? Czego nie wiemy o osobie, która go napisała?','**Task:** Find a comment with two labels. Are both annotations convincing? What can we not know about the author?',pl))
-    st.text_area(T('Moja interpretacja','My interpretation',pl),key='online_notes',height=85)
+    st.markdown(T('### D. Zadanie — dwie etykiety, jeden komentarz',
+                  '### D. Task — two labels, one comment', pl))
+    st.caption(T('Wybierz przykład poniżej. Każdy ma dokładnie dwie etykiety ze zbioru GoEmotions.',
+                 'Choose an example below. Each one has exactly two labels from GoEmotions.', pl))
+    two_label_comments = data.loc[data['names'].map(len).eq(2), ['text', 'names']]
+    if two_label_comments.empty:
+        st.info(T('W tej części zbioru nie ma komentarzy z dokładnie dwiema etykietami.',
+                  'This split contains no comments with exactly two labels.', pl))
+        return
+
+    example_number = st.selectbox(
+        T('Przykład do zadania', 'Example for the task', pl),
+        options=range(len(two_label_comments)),
+        format_func=lambda index: (
+            f'{index + 1}. {two_label_comments.iloc[index]["text"][:75]}'
+        ),
+        key='two_label_comment_example',
+    )
+    example = two_label_comments.iloc[example_number]
+    st.info(example['text'])
+    st.markdown(T('**Etykiety przypisane przez ludzi**',
+                  '**Labels assigned by people**', pl))
+    for label in example['names']:
+        st.markdown(f'- **{label}**')
+    st.markdown(T('Które słowa lub fragmenty komentarza uzasadniają każdą z dwóch etykiet? '
+                  'Czy któraś etykieta Cię nie przekonuje? Jakiego kontekstu potrzebujesz, aby to ocenić?',
+                  'Which words or phrases support each label? Is either label unconvincing? '
+                  'What context would you need to judge it?', pl))
+    st.text_area(T('Moja interpretacja', 'My interpretation', pl),
+                 key='online_notes', height=85)
 
 def comparison(pl):
     st.caption(T('ROZDZIAŁ 4 · PORÓWNANIE METOD Z ARTYKUŁU','CHAPTER 4 · METHODS COMPARED IN THE PAPER',pl))
@@ -260,23 +288,113 @@ Different TextBlob and BERT distributions **do not automatically demonstrate gre
     fig.update_layout(height=320,yaxis=dict(range=[0,105],title=T('Procent komunikatów według klasyfikacji modelu','Percent of messages per model class',pl)),xaxis_title=T('Klasa sentymentu','Sentiment class',pl),margin=dict(l=20,r=20,b=45,t=15))
     st.plotly_chart(fig,use_container_width=True)
     st.info(T('To jest rozkład klas przypisanych przez model. Nie jest to pomiar odsetka osób odczuwających daną emocję.', 'These are model-assigned class frequencies, not percentages of people genuinely experiencing emotions.',pl))
-    st.markdown(T('### 🧪 Symulacja: zmiana decyzji metodologicznej','### 🧪 Simulation: changing a research decision',pl))
-    st.write(T('Zmień próg w **hipotetycznym** klasyfikatorze i zobacz, kiedy tekst zostaje uznany za wyrażający strach. To osobny eksperyment; nie są to wyniki BERT-a z artykułu.','Change a threshold in a **hypothetical** classifier and see when it flags fear. This is a separate simulation, not BERT scores from the paper.',pl))
-    vals=[0.13,0.44,0.58,0.76,0.90]
-    threshold=st.slider(T('Próg klasyfikacji strachu','Fear classification threshold',pl),0.1,0.95,0.50,0.05,key='compare_threshold')
-    a,b=st.columns([1.2,0.8])
-    with a:
-        f=go.Figure(go.Bar(x=[f'#{i}' for i in range(1,6)],y=vals,marker_color=['#238F95' if z>=threshold else '#B4C7CB' for z in vals]))
-        f.add_hline(y=threshold,line_dash='dash',line_color='#D57B69',annotation_text=T('Próg','Threshold',pl))
-        f.update_layout(height=265,yaxis=dict(range=[0,1],title=T('Wynik klasyfikatora','Classifier score',pl)),xaxis_title=T('Hipotetyczna wiadomość','Hypothetical message',pl),margin=dict(t=10,b=35,l=20,r=20))
-        st.plotly_chart(f,use_container_width=True)
-    with b:
-        st.metric(T('Wiadomości oznaczone jako strach','Messages flagged as fear',pl),sum(z>=threshold for z in vals))
-        st.caption(T('Niższy próg oznacza zwykle więcej wykryć, ale może też zwiększyć liczbę fałszywych alarmów. Bez prawdziwych etykiet nie policzymy F1.', 'A lower threshold usually flags more messages and may create more false positives. Without reference labels we cannot compute F1.',pl))
-    st.code(f'''scores = [0.13, 0.44, 0.58, 0.76, 0.90]
-threshold = {threshold:.2f}
-flags = [score >= threshold for score in scores]
-print(flags, sum(flags))''',language='python')
+    st.markdown(T('### Symulacja: kiedy zgłosić wiadomość do sprawdzenia?',
+                  '### Simulation: when should a message be flagged for review?', pl))
+    st.write(T(
+        'Próg to minimalny wynik, od którego klasyfikator zgłasza wiadomość jako wyrażającą strach. '
+        'Przy niższym progu więcej wiadomości trafia do sprawdzenia. Porównaj dwa progi na tych samych '
+        '12 fikcyjnych wiadomościach. Wyniki modelu i etykiety odniesienia przygotowano na potrzeby ćwiczenia.',
+        'The threshold is the minimum score at which the classifier flags a message as expressing fear. '
+        'Lower thresholds send more messages for review. Compare two thresholds on the same '
+        '12 fictional messages. The scores and reference labels were constructed for this exercise.', pl))
+    cases = [
+        ('Boję się zejść do piwnicy, bo woda nadal rośnie.',
+         'I’m scared to go down to the basement because the water is still rising.', .94, True),
+        ('Czy ktoś może ze mną zostać? Panikuję, gdy słyszę syreny.',
+         'Could someone stay with me? I panic when I hear the sirens.', .87, True),
+        ('Woda jest już przy drzwiach. Nie wiem, co robić.',
+         'The water has reached the door. I don’t know what to do.', .76, True),
+        ('Boję się, ale zostanę tu z mamą.',
+         'I’m afraid, but I’m staying here with my mum.', .68, True),
+        ('Nie mogę zasnąć. A jeśli wał puści w nocy?',
+         'I can’t sleep. What if the barrier breaks tonight?', .58, True),
+        ('Co chwilę sprawdzam, czy jeszcze działa telefon. Oby nie trzeba było uciekać.',
+         'I keep checking whether my phone still works. I hope we won’t have to leave.', .43, True),
+        ('Ćwiczenie: wpisz „Boję się powodzi” jako przykład zdania.',
+         'Exercise: type “I’m scared of the flood” as an example sentence.', .82, False),
+        ('Bez obaw, to tylko próba syren.',
+         'Don’t worry, it’s just a siren test.', .62, False),
+        ('Pilne: woda na ulicy. Objazd od strony szkoły.',
+         'Urgent: water on the road. Take the diversion by the school.', .51, False),
+        ('Raport: służby sprawdzają wał po podniesieniu poziomu wody.',
+         'Report: crews are inspecting the barrier after the water level rose.', .40, False),
+        ('Worki są przy wejściu od strony boiska.',
+         'The sandbags are at the entrance by the playing field.', .21, False),
+        ('Dzięki za pomoc przy rozładunku!',
+         'Thanks for helping unload!', .12, False),
+    ]
+
+    scenario = st.radio(
+        T('Wybierz cel zespołu', 'Choose the team’s goal', pl),
+        options=('support', 'limited'),
+        format_func=lambda value: {
+            'support': T('Wsparcie mieszkańców: najważniejsze są przeoczenia',
+                         'Resident support: missing fear is the main concern', pl),
+            'limited': T('Mały zespół: najważniejsze są fałszywe alarmy',
+                         'Small team: false alarms are the main concern', pl),
+        }[value],
+        key='fear_review_scenario',
+    )
+    missed_weight, false_alarm_weight = (3, 1) if scenario == 'support' else (1, 3)
+    st.caption(T(
+        f'Punkty kosztu w tej symulacji: {missed_weight} za przeoczenie, '
+        f'{false_alarm_weight} za fałszywy alarm. Niższy koszt oznacza lepsze dopasowanie do wybranego celu.',
+        f'Cost in this simulation: {missed_weight} points per missed case and '
+        f'{false_alarm_weight} per false alarm. Lower cost means a better fit for the selected goal.', pl))
+    left, right = st.columns(2)
+    with left:
+        threshold_a = st.slider(T('Próg A', 'Threshold A', pl), 0.10, 0.95, 0.40, 0.05,
+                                key='fear_threshold_a')
+    with right:
+        threshold_b = st.slider(T('Próg B', 'Threshold B', pl), 0.10, 0.95, 0.75, 0.05,
+                                key='fear_threshold_b')
+
+    scores = [case[2] for case in cases]
+    reference = [case[3] for case in cases]
+    predictions = [[score >= threshold for score in scores] for threshold in (threshold_a, threshold_b)]
+    metric_rows = []
+    for name, predicted in zip(('A', 'B'), predictions):
+        tp = sum(flag and actual for flag, actual in zip(predicted, reference))
+        fp = sum(flag and not actual for flag, actual in zip(predicted, reference))
+        fn = sum(not flag and actual for flag, actual in zip(predicted, reference))
+        cost = missed_weight * fn + false_alarm_weight * fp
+        metric_rows.append((name, sum(predicted), tp, fp, fn, cost))
+    st.dataframe(pd.DataFrame(metric_rows, columns=[
+        T('Próg', 'Threshold', pl), T('Do sprawdzenia', 'Flagged for review', pl),
+        T('Trafne wykrycia', 'Correct detections', pl),
+        T('Fałszywe alarmy', 'False alarms', pl), T('Przeoczenia', 'Missed cases', pl),
+        T('Koszt błędów', 'Error cost', pl),
+    ]), hide_index=True, use_container_width=True)
+
+    def label(value):
+        return T('Strach', 'Fear', pl) if value else T('Brak strachu', 'No fear', pl)
+
+    with st.expander(T('Pokaż wiadomości, etykiety i decyzje obu progów',
+                       'Show messages, reference labels and both decisions', pl)):
+        rows = [(i + 1, case[0 if pl else 1], case[2], label(case[3]),
+                 label(predictions[0][i]), label(predictions[1][i]))
+                for i, case in enumerate(cases)]
+        st.dataframe(pd.DataFrame(rows, columns=[
+            'ID', T('Wiadomość', 'Message', pl), T('Wynik modelu', 'Model score', pl),
+            T('Etykieta odniesienia', 'Reference label', pl),
+            T('Decyzja A', 'Decision A', pl), T('Decyzja B', 'Decision B', pl),
+        ]), hide_index=True, use_container_width=True)
+
+    st.markdown(T(
+        '**Zadanie**\n\n'
+        '1. Porównaj A i B. Wybierz próg dla danego zespołu i uzasadnij go liczbą przeoczeń, alarmów i kosztem.\n'
+        '2. W tabeli znajdź po jednym przeoczeniu i fałszywym alarmie przy dowolnym progu. Podaj ich ID '
+        'i wyjaśnij, co w tekście mogło zmylić model.\n'
+        '3. Zmień cel zespołu, pozostawiając oba progi. Czy Twój wybór się zmienia? Wyjaśnij, jakich danych '
+        'potrzebujesz przed zastosowaniem takiego progu w prawdziwym czacie.',
+        '**Task**\n\n'
+        '1. Compare A and B. Choose a threshold for your team and justify it using missed cases, false alarms and cost.\n'
+        '2. Find one missed case and one false alarm in the table at either threshold. Give their IDs and '
+        'explain what might have misled the model.\n'
+        '3. Switch the team’s goal and keep both thresholds fixed. Does your choice change? Explain what '
+        'data you would need before applying such a threshold to a real chat.', pl))
+    st.text_area(T('Moja decyzja i uzasadnienie', 'My decision and reasoning', pl),
+                 key='fear_threshold_notes', height=120)
     st.markdown(T('### Sprawdź, co porównujesz','### Check what you are comparing',pl))
     st.dataframe(pd.DataFrame([
         (T('Pew 2026','Pew 2026',pl),T('Dorośli respondenci w USA','Adult respondents in US',pl),T('Deklaracja o prawie aborcyjnym','Reported view about abortion law',pl)),
