@@ -49,6 +49,11 @@ def get_public_goemotions():
 
 def T(pl,en,is_pl):return pl if is_pl else en
 
+def worked_example(polish, english, pl, label=('Pokaż przykładową odpowiedź', 'Show an example answer')):
+    with st.expander(T(*label, pl)):
+        st.markdown(T(polish, english, pl))
+
+
 def two_columns_code(explanation_pl,explanation_en,code,pl):
     a,b=st.columns([1.13,1])
     with a:
@@ -117,10 +122,23 @@ This lab compares **Pew Research Center survey results**, **publicly annotated G
         (T('SNA','SNA',pl),T('Jakie interakcje łączą ludzi?','How are actors connected?',pl),T('Węzły, krawędzie i definicja relacji','Nodes, edges and tie definition',pl)),
     ]
     st.dataframe(pd.DataFrame(rows,columns=[T('Metoda','Method',pl),T('Pytanie','Question',pl),T('Dane','Evidence',pl)]),hide_index=True,use_container_width=True)
+    st.caption(T(
+        '**Metoda** to sposób badania. **Pytanie** pokazuje, czego można się tym sposobem dowiedzieć. '
+        '**Dane** to materiał potrzebny, by odpowiedzieć.',
+        '**Method** is the research approach. **Question** shows what it can answer. '
+        '**Evidence** is the material needed to answer it.', pl))
     st.markdown(T('### Sprawdź rozumienie','### Check your understanding',pl))
     q=st.radio(T('Chcesz oszacować odsetek dorosłych popierających określony przepis. Co jest najbliższe temu celowi?','You want the share of adults supporting a particular policy. What is the closest method?',pl),[T('Reprezentatywne badanie ankietowe','Representative survey',pl),T('Policzenie negatywnych komentarzy','Counting negative comments',pl),T('Liczba wiadomości na grupie','Number of messages in a chat',pl)],key='read_quiz')
     if st.button(T('Sprawdź odpowiedź','Check',pl),key='read_check'):
-        st.success(T('Ankieta z właściwym doborem próby może szacować odsetek w określonej populacji.','A survey with appropriate sampling can estimate a share in a defined population.',pl)) if q.startswith(('Reprezentatywne','Representative')) else st.warning(T('Komentarze nie stanowią automatycznie reprezentatywnej próby ludności.','Comments are not automatically a representative sample of residents.',pl))
+        if q.startswith(('Reprezentatywne', 'Representative')):
+            st.success(T('Trafny wybór.', 'That is the right choice.', pl))
+        st.write(T(
+            '**Odpowiedź: reprezentatywna ankieta.** Pytamy odpowiednio dobranych dorosłych o poparcie '
+            'dla konkretnego przepisu. Liczba komentarzy opisuje aktywność lub wydźwięk tekstów i nie pozwala '
+            'oszacować odsetka dorosłych popierających przepis.',
+            '**Answer: a representative survey.** Ask a suitable sample of adults whether they support '
+            'the specific policy. Comment counts describe posting activity or tone and cannot estimate '
+            'the percentage of adults who support the policy.', pl))
     with st.expander(T('📚 Źródła i dodatkowe czytanie','📚 Sources and further reading',pl)):
         st.markdown(f'- {ARTICLE}\n- [European Social Survey]({ESS_SOURCE}) — {T("ankiety o postawach w Europie", "European attitude surveys",pl)}\n- [World Values Survey]({WVS_SOURCE}) — {T("dane i kwestionariusze (część pobrań wymaga rejestracji)","data and questionnaires (some downloads require registration)",pl)}\n- [Pew Research Center]({PEW_SOURCE}) — {T("konkretny pomiar postaw", "published attitude measures",pl)}\n- [GoEmotions]({GOEMO_SOURCE}) — {T("rzeczywisty zbiór komentarzy Reddit", "real annotated Reddit comments",pl)}')
 
@@ -169,7 +187,14 @@ summary = pd.DataFrame({{
 print(summary)
 ''',pl)
     st.markdown(T('**Zadanie badawcze:** Wybierz dwie grupy wieku. Czy różnią się w deklarowanym poparciu dla legalności aborcji? Czy na podstawie tych danych można wywnioskować, co czują respondenci?','**Research task:** Compare two age groups. Do their reported views differ? Can these figures tell us what respondents feel?',pl))
-    st.text_area(T('Twoja interpretacja (pozostaje w przeglądarce)','Your interpretation (stays in this session)',pl),key='survey_notes',height=100)
+    st.text_area(T('Twoja interpretacja (w tej sesji)','Your interpretation (in this session)',pl),key='survey_notes',height=100)
+    worked_example(
+        'W grupie 18–29 lat **66%** uznało, że aborcja powinna być legalna we wszystkich lub większości przypadków. '
+        'W grupie 50–64 lata było to **57%**. To różnica **9 punktów procentowych** w deklarowanej opinii. '
+        'Żeby zbadać emocje lub uzasadnienia, trzeba byłoby zapytać o nie osobno.',
+        'Among adults aged 18–29, **66%** said abortion should be legal in all or most cases, compared with '
+        '**57%** among those aged 50–64. That is a **9 percentage point** difference in reported views. '
+        'Emotions or reasons would require separate questions.', pl)
 
 def public_comments(pl):
     st.caption(T('ROZDZIAŁ 3 · PRAWDZIWE DANE INTERNETOWE','CHAPTER 3 · REAL ONLINE COMMENTS',pl))
@@ -216,6 +241,12 @@ print(len(df))''',language='python')
     cfig.update_layout(height=280,xaxis_title=T('Liczba etykiet przypisana jednemu komentarzowi','Number of labels per comment',pl),yaxis_title=T('Liczba komentarzy w całym zbiorze testowym','Number of comments in the entire test split',pl),margin=dict(t=20,b=60,l=30,r=15),yaxis=dict(rangemode='tozero'))
     st.plotly_chart(cfig,use_container_width=True)
     st.caption(T('Wykres pozostaje rozkładem CAŁEJ części testowej. Suwak zmienia liczbę komentarzy w filtrze, ale nie historyczne anotacje.','Chart shows the WHOLE test split. Slider changes the filtered count but does not change original annotations.',pl))
+    worked_example(
+        'Przy minimum 2 komentarz z trzema etykietami przejdzie przez filtr. Komentarz z jedną etykietą odpadnie. '
+        '„Dokładnie dwie” w zadaniu D znaczy, że komentarz z trzema etykietami już się nie kwalifikuje.',
+        'With a minimum of 2, a comment with three labels passes and a comment with one label is excluded. '
+        '“Exactly two” in task D excludes the three-label comment as well.', pl,
+        label=('Przykład działania filtra', 'Example of how the filter works'))
     st.markdown(T('### C. Jakie kategorie pojawiają się w wybranym podzbiorze?','### C. Which labels occur in the selected subset?',pl))
     freq=Counter(y for row in filt.names for y in row)
     top=freq.most_common(12)
@@ -259,6 +290,13 @@ print(len(filtered))''',pl)
                   'What context would you need to judge it?', pl))
     st.text_area(T('Moja interpretacja', 'My interpretation', pl),
                  key='online_notes', height=85)
+    worked_example(
+        '**Przykład wymyślony:** „Dzięki, że przyszłaś. Cieszę się, że znów się widzimy”. „Dzięki” '
+        'uzasadnia etykietę **gratitude** (wdzięczność), a „cieszę się” uzasadnia **joy** (radość). '
+        'W komentarzu z zadania wskaż własne fragmenty. Jeśli podejrzewasz ironię, pomogłaby wcześniejsza wypowiedź.',
+        '**Invented example:** “Thanks for coming. I’m happy to see you again.” “Thanks” supports '
+        '**gratitude**, while “I’m happy” supports **joy**. Find your own evidence in the selected '
+        'comment. If you suspect irony, an earlier reply or post could help you judge it.', pl)
 
 def comparison(pl):
     st.caption(T('ROZDZIAŁ 4 · PORÓWNANIE METOD Z ARTYKUŁU','CHAPTER 4 · METHODS COMPARED IN THE PAPER',pl))
@@ -366,6 +404,18 @@ Different TextBlob and BERT distributions **do not automatically demonstrate gre
         T('Koszt błędów', 'Error cost', pl),
     ]), hide_index=True, use_container_width=True)
 
+    st.markdown(T(
+        '**Jak czytać tabelę progów?**\n\n'
+        '- **Próg** to granica zgłoszenia. **Do sprawdzenia** to wszystkie zgłoszone wiadomości.\n'
+        '- **Trafne wykrycia** to zgłoszenia zgodne z etykietą strachu. **Fałszywe alarmy** to zgłoszenia '
+        'bez strachu w etykiecie odniesienia. **Przeoczenia** to wiadomości ze strachem według etykiety, których próg nie wykrył.\n'
+        '- **Koszt błędów** to suma punktów za przeoczenia i fałszywe alarmy według reguły wybranego zespołu.',
+        '**How to read the threshold table**\n\n'
+        '- **Threshold** is the cutoff. **Flagged for review** counts all flagged messages.\n'
+        '- **Correct detections** are flags that match the fear reference label. **False alarms** are flags without '
+        'a fear reference label. **Missed cases** have a fear reference label but fall below the threshold.\n'
+        '- **Error cost** adds up points for missed cases and false alarms under the selected team’s rule.', pl))
+
     def label(value):
         return T('Strach', 'Fear', pl) if value else T('Brak strachu', 'No fear', pl)
 
@@ -379,6 +429,12 @@ Different TextBlob and BERT distributions **do not automatically demonstrate gre
             T('Etykieta odniesienia', 'Reference label', pl),
             T('Decyzja A', 'Decision A', pl), T('Decyzja B', 'Decision B', pl),
         ]), hide_index=True, use_container_width=True)
+        st.caption(T(
+            '**ID** to numer przykładu. **Wynik modelu** to liczba porównywana z progiem. **Etykieta odniesienia** '
+            'to ocena przyjęta w ćwiczeniu. **Decyzje A i B** pokazują zgłoszenie przy odpowiadającym im progu.',
+            '**ID** identifies the example. **Model score** is the number compared with the threshold. '
+            '**Reference label** is the judgement supplied for the exercise. **Decisions A and B** show '
+            'whether the message was flagged at the corresponding threshold.', pl))
 
     st.markdown(T(
         '**Zadanie**\n\n'
@@ -395,6 +451,17 @@ Different TextBlob and BERT distributions **do not automatically demonstrate gre
         'data you would need before applying such a threshold to a real chat.', pl))
     st.text_area(T('Moja decyzja i uzasadnienie', 'My decision and reasoning', pl),
                  key='fear_threshold_notes', height=120)
+    worked_example(
+        'Przy progach **A = 0,40** i **B = 0,75** zespół wsparcia wybrałby **A**. Ma on 0 przeoczeń i 4 fałszywe alarmy '
+        '(koszt 4), a B ma 3 przeoczenia i 1 alarm (koszt 10). Dla małego zespołu lepszy jest **B** (koszt 6 zamiast 12). '
+        'Przy B wiadomość nr 6 jest przeoczeniem. Obawa wynika z aluzji do ucieczki. Nr 7 jest fałszywym alarmem. '
+        'Wyrażenie „Boję się” jest cytatem z polecenia. Przed użyciem progu na prawdziwym czacie sprawdziłabym go '
+        'na próbce wiadomości oznaczonych niezależnie przez ludzi.',
+        'At **A = 0.40** and **B = 0.75**, the support team would choose **A**. It has 0 misses and 4 false alarms '
+        '(cost 4), while B has 3 misses and 1 false alarm (cost 10). For the small team, **B** is better (cost 6 instead of 12). '
+        'At B, message 6 is a miss. The concern is implied by the possibility of having to leave. Message 7 is a false alarm. '
+        '“I’m scared” is quoted within an instruction. Before using the threshold on a real chat, I would check it '
+        'against a sample labelled independently by people.', pl)
     st.markdown(T('### Sprawdź, co porównujesz','### Check what you are comparing',pl))
     st.dataframe(pd.DataFrame([
         (T('Pew 2026','Pew 2026',pl),T('Dorośli respondenci w USA','Adult respondents in US',pl),T('Deklaracja o prawie aborcyjnym','Reported view about abortion law',pl)),
@@ -402,6 +469,18 @@ Different TextBlob and BERT distributions **do not automatically demonstrate gre
         (T('Dyczek 2025','Dyczek 2025',pl),T('Wiadomości w grupie WhatsApp','WhatsApp group messages',pl),T('Sentyment przypisany przez modele','Model-assigned sentiment',pl)),
     ],columns=[T('Źródło','Source',pl),T('Jednostka analizy','Unit of analysis',pl),T('Co mierzymy?','What is measured?',pl)]),hide_index=True,use_container_width=True)
     st.warning(T('Nie porównuj odsetka popierających legalną aborcję w ankiecie z odsetkiem pozytywnych wiadomości w kryzysowym czacie. To nie jest ta sama zmienna ani ta sama populacja.', 'Do not compare the survey percentage supporting legal abortion with the percentage of positive messages in a crisis chat. These measure different variables in different populations.',pl))
+    st.caption(T(
+        '**Źródło** wskazuje, skąd pochodzą dane. **Jednostka analizy** mówi, co liczymy lub klasyfikujemy, '
+        'np. osobę albo wiadomość. **Co mierzymy?** wskazuje cechę przypisaną tej jednostce.',
+        '**Source** shows where the data came from. **Unit of analysis** says what is counted or classified, '
+        'such as a person or a message. **What is measured?** names the characteristic assigned to that unit.', pl))
     st.text_area(T('Zapisz wniosek: dlaczego potrzebujemy więcej niż jednej metody?','Write your conclusion: why do we need more than one method?',pl),key='comparison_notes',height=100)
+    worked_example(
+        'Ankieta pokazuje, jakie stanowisko deklarują respondenci. Analiza sentymentu pokazuje, jaki wydźwięk model '
+        'przypisuje wiadomościom. Sieć kontaktów pokazuje, kto do kogo pisał. Jeśli chcę sprawdzić, kto organizował '
+        'pomoc, łączę mapę kontaktów z lekturą wiadomości i szukam próśb, podziału zadań oraz odpowiedzi.',
+        'A survey shows what position respondents report. Sentiment analysis shows what tone a model assigns to '
+        'messages. A contact network shows who wrote to whom. To see who organised help, I would use the network '
+        'alongside the messages and look for requests, assignments and replies.', pl)
     with st.expander(T('Wszystkie źródła i linki','All sources and links',pl)):
         st.markdown(f'- {ARTICLE}\n- [Pew — Public Opinion on Abortion]({PEW_SOURCE})\n- [GoEmotions — Google Research]({GOEMO_SOURCE})\n- [European Social Survey]({ESS_SOURCE})\n- [World Values Survey]({WVS_SOURCE})')
