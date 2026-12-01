@@ -8,7 +8,7 @@ import networkx as nx
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from research_modules import reading, survey, public_comments, comparison
+from research_modules import reading, survey, public_comments, comparison, worked_example
 
 from engine import (PEOPLE, PHASES, PHASES_PL, records, graph, measure,
                     filter_messages, csv_bytes, scenario_score)
@@ -73,6 +73,13 @@ def open_coding_exercise(messages):
         'Name each code and explain when to use it and when to choose another.'))
     for message_id in (1, 4, 8, 12):
         st.write(f'#{message_id} · {by_id[message_id][text_key]}')
+    worked_example(
+        'Przykładowy kod to **Mobilizacja**. Stosuję go, gdy nadawca prosi grupę o włączenie się do działania. '
+        'Pasuje do wiadomości nr 1, bo „Potrzebujemy osób” jest apelem o pomoc. Samo podziękowanie '
+        'za wykonaną pracę zakodowałabym inaczej.',
+        'One possible code is **Mobilising**. I use it when the sender asks the group to take part in an action. '
+        'It fits message 1 because “We need volunteers” calls for help. I would use a different code for a simple thank-you.',
+        PL, label=('Przykład reguły kodowania', 'Example coding rule'))
     with st.form('m1_codebook_form'):
         draft = []
         for i in range(3):
@@ -111,6 +118,13 @@ def open_coding_exercise(messages):
         'W uzasadnieniu podaj numer jednej trudnej wiadomości i zacytuj fragment, który wpłynął na wybór.',
         'Choose one main code per message. If a message does two things, decide which function dominates. '
         'In your explanation, give the ID of one difficult message and quote the words that guided you.'))
+    worked_example(
+        'W wiadomości nr 18 zaznaczyłabym **Mobilizację** jako kod główny. „Wolontariusze wykonali świetną pracę” '
+        'to pochwała, a „Sprawdźmy kolejny teren” wzywa do dalszego działania. Jeśli Twój klucz daje pierwszeństwo '
+        'pochwale, uzasadnij, dlaczego to ona jest najważniejsza dla Twojego pytania badawczego.',
+        'I would code message 18 primarily as **Mobilising**. “The volunteers have done great work” is praise, '
+        'while “Let us check the next area” calls for further action. If your codebook prioritises praise, '
+        'explain why it matters more for your research question.', PL)
     options = (None, 0, 1, 2)
     answers = state.get('m1_own_coding_answers', {})
     revision = state.get('m1_codebook_revision', 0)
@@ -214,7 +228,15 @@ elif page==menu[5] or st.session_state.pop('goto',None)==1:
                 st.write(T('Przykładowa etykieta funkcji: ','Suggested function label: ')+role_text(r['role']))
                 st.write(T('Przykładowy wydźwięk: ','Suggested tone: ')+emotion_text(r['emotion']))
                 st.caption(T('Etykiety są opracowane dydaktycznie; nie pochodzą z ręcznej anotacji rzeczywistego czatu.','Labels were authored for teaching; they are not annotations from the original chat.'))
+    worked_example(
+        'W wiadomości nr 9 „Martwię się” wskazuje na niepokój. Wypowiedź przede wszystkim sygnalizuje obawę. '
+        'Słowa o emocjach pomagają rozpoznać wydźwięk. Żeby ocenić, czy wiadomość organizuje grupę, szukam także '
+        'prośby o działanie, podziału zadań albo ustalenia terminu.',
+        'In message 9, “I am worried” signals concern. Emotion words help identify tone. To tell whether '
+        'a message organises the group, I also look for a request to act, an assignment or an agreed time.',
+        PL, label=('Przykład funkcji i wydźwięku', 'Example of function and tone'))
     st.markdown(T('**Pytanie badawcze:** Czy samo policzenie pozytywnych i negatywnych słów wystarczy, aby rozpoznać, czy wiadomość pomaga organizować grupę?','**Research question:** Is counting positive and negative words enough to know whether a message helps organize the group?'))
+    st.text_area(T('Twoje uzasadnienie', 'Your reasoning'), key='m1_research_notes', height=95)
 
 elif page==menu[6]:
     intro(2,'Kto do kogo pisał podczas powodzi?','Who wrote to whom during the flood threat?',
@@ -346,6 +368,15 @@ elif page==menu[6]:
                 st.plotly_chart(network_figure(altered, positions=positions),
                                 use_container_width=True, key='network_scenario')
 
+    worked_example(
+        'W fazie działań było **10** połączeń, a w fazie przygotowań **7**. W przygotowaniach wiadomość '
+        'nr 3 pokazuje **C → A**, czyli pytanie C o miejsce spotkania. Po wyłączeniu C w fazie przygotowań '
+        'znikają **C → A** i **A → C**, więc zostaje pięć połączeń. Gęstość była wyższa podczas przygotowań, '
+        'bo zrealizowano większą część możliwych kontaktów w tej mniejszej grupie.',
+        'There were **10** links during response and **7** during preparation. In preparation, message 3 shows '
+        '**C → A**, when C asked where to meet. Removing C from the preparation phase drops **C → A** and '
+        '**A → C**, leaving five links. Density was higher during preparation because a larger share of possible '
+        'contacts was observed in that smaller group.', PL)
     with st.form('m2_conclusion_form'):
         conclusion = st.text_area(
             T('Wniosek', 'Conclusion'),
@@ -375,19 +406,85 @@ elif page==menu[6]:
 
 elif page==menu[7]:
     intro(3,'Kto jest liderem? To zależy od definicji','Who is a leader? It depends on your definition','Porównaj aktywność, liczbę relacji oraz rolę łącznika w sieci.','Compare activity, number of links and brokerage roles in the network.')
-    help_def('**Stopień (degree):** liczba bezpośrednio połączonych relacji danej osoby (tu suma relacji przychodzących i wychodzących). **Betweenness:** jak często osoba leży na najkrótszych ścieżkach między innymi osobami. **Aktywność:** liczba wysłanych wiadomości. To trzy różne wskaźniki i żaden sam nie dowodzi wpływu społecznego.','**Degree:** number of direct in- and out-links. **Betweenness:** how often an actor lies on shortest paths between others. **Activity:** number of messages sent. These are different indicators; none independently proves social influence.')
-    G=graph(RS);mm=measure(G);vol=Counter(r['sender'] for r in RS)
-    data=[]
-    for n in PEOPLE:
-        data.append({'id':n,'role':PEOPLE[n][1 if PL else 0], 'activity':vol.get(n,0),'degree':mm['degree'].get(n,0),'betweenness':round(mm['betweenness'].get(n,0),3)})
-    method=st.radio(T('Co chcesz uznać za wskaźnik roli lidera?','Which indicator should define a leader?'),['activity','degree','betweenness'],format_func=lambda v:{'activity':T('Liczba wysłanych wiadomości','Messages posted'),'degree':T('Liczba bezpośrednich relacji','Direct links'),'betweenness':T('Rola łącznika między osobami','Connecting others')}[v],horizontal=True)
-    df=pd.DataFrame(data).sort_values(method,ascending=False)
-    st.bar_chart(df.set_index('id')[[method]],height=250)
-    st.dataframe(df.rename(columns={'role':T('Rola','Role'),'activity':T('Wiadomości','Messages'),'degree':T('Relacje','Links'),'betweenness':'Betweenness'}),hide_index=True,use_container_width=True)
-    leader=df.iloc[0]['id'];st.success(T('Najwyższy wynik według wybranej miary: ','Highest value under this measure: ')+actor(leader))
-    st.plotly_chart(network_figure(G,focus=leader),use_container_width=True)
-    st.markdown(T('**Zadanie:** zmień miarę. Czy wskazywany lider się zmienia? W artykule Dyczek liderzy byli oceniani z wykorzystaniem aktywności, wydźwięku wypowiedzi oraz ich funkcji i stylu komunikacyjnego.','**Challenge:** switch the measure. Does your proposed leader change? In Dyczek’s article, leader identification combined activity, message tone and communicative function/style.'))
-    if st.button(T('Rozumiem różnicę między miarami','I understand the difference between measures')):st.session_state['m3']=True;st.success(T('Misja zakończona.','Mission completed.'))
+    G = graph(RS)
+    stats = measure(G)
+    messages_by_actor = Counter(row['sender'] for row in RS)
+    results = pd.DataFrame([
+        {
+            'id': person,
+            'role': PEOPLE[person][1 if PL else 0],
+            'activity': messages_by_actor[person],
+            'degree': stats['degree'].get(person, 0),
+            'betweenness': stats['betweenness'].get(person, 0),
+        }
+        for person in PEOPLE
+    ])
+    indicators = {
+        'activity': T('Wysłane wiadomości', 'Messages sent'),
+        'degree': T('Połączenia skierowane (stopień)', 'Directed links (degree)'),
+        'betweenness': T('Pośrednictwo (betweenness)', 'Betweenness'),
+    }
+    method = st.radio(T('Według której miary uporządkować wyniki?', 'Which measure should rank the results?'),
+                      tuple(indicators), format_func=indicators.get, horizontal=True)
+    ranked = results.sort_values(method, ascending=False, kind='stable')
+    st.bar_chart(ranked.set_index('id')[[method]].rename(columns=indicators), height=250)
+    st.dataframe(
+        ranked.round({'betweenness': 3}).rename(columns={'role': T('Rola', 'Role'), **indicators}),
+        hide_index=True, use_container_width=True)
+    st.markdown(T(
+        '**Jak czytać tabelę?**\n\n'
+        '- **ID** to litera fikcyjnej postaci na wykresie, np. A. **Rola** opisuje jej zadanie w scenariuszu, np. koordynatorka kryzysowa.\n'
+        '- **Wysłane wiadomości** to liczba wszystkich wpisów danej osoby, także do całej grupy. Trzy wpisy do tej samej osoby to trzy wiadomości.\n'
+        '- **Połączenia skierowane (stopień)** to liczba różnych kontaktów wychodzących i przychodzących łącznie. '
+        'W całym czacie kilka wiadomości od B do A daje jedno połączenie B → A. Odpowiedź A → B daje drugie. Wpisy do całej grupy pomijamy.\n'
+        '- **Pośrednictwo (betweenness)** pokazuje, jak często dana osoba leży na najkrótszych ścieżkach między innymi postaciami. '
+        'Jeśli najkrótsza droga od X do Z prowadzi przez X → Y → Z, Y pełni na tej ścieżce rolę łącznika. '
+        'Wynik opisuje układ połączeń, a faktyczne przekazywanie informacji trzeba sprawdzić w treści wiadomości.',
+        '**How to read the table**\n\n'
+        '- **ID** is a fictional character’s letter on the graph, such as A. **Role** describes their part in the scenario, such as crisis coordinator.\n'
+        '- **Messages sent** counts all posts sent by that person, including posts to the whole group. Three posts to the same person count as three messages.\n'
+        '- **Directed links (degree)** adds up distinct incoming and outgoing links. Across the chat, several messages from B to A count as one '
+        'B → A link. A reply adds A → B. Posts to the entire group are excluded.\n'
+        '- **Betweenness** measures how often a person lies on shortest paths between other characters. If the shortest route from X to Z is '
+        'X → Y → Z, Y connects them on that path. The score describes the structure of the network. Checking whether anyone actually '
+        'relayed information requires reading the messages.'))
+    top_people = ranked.loc[ranked[method].eq(ranked[method].max()), 'id'].tolist()
+    st.success(T('Najwyższy wynik według tej miary ma ', 'Highest result on this measure goes to ') +
+               ', '.join(actor(person) for person in top_people) + '.')
+    st.plotly_chart(network_figure(G, focus=top_people[0] if len(top_people) == 1 else None,
+                                   highlight=top_people if len(top_people) > 1 else None),
+                    use_container_width=True)
+    st.markdown(T(
+        '**Zadanie.** Przełącz kolejno wszystkie trzy miary. Wpisz, kto ma najwyższy wynik dla każdej z nich. '
+        'Następnie wybierz miarę, która najlepiej odpowiada na pytanie o potencjalnego łącznika. '
+        'Uzasadnij wybór i podaj jedną dodatkową informację, którą sprawdzisz przed nazwaniem tej osoby liderem.',
+        '**Task.** Switch through all three measures. Record who scores highest on each one. '
+        'Then choose the measure that best answers a question about a potential connector. '
+        'Explain your choice and name one additional piece of evidence you would check before calling the person a leader.'))
+    with st.form('m3_leadership_form'):
+        response = st.text_area(
+            T('Twoja odpowiedź i uzasadnienie', 'Your answer and reasoning'),
+            value=st.session_state.get('m3_response', ''), height=135,
+            placeholder=T('Podaj wyniki dla trzech miar, wybierz miarę łącznika i uzasadnij wybór.',
+                          'Give the results for all three measures, choose a measure for a connector and explain why.'))
+        submitted = st.form_submit_button(T('Zapisz odpowiedź', 'Save answer'), type='primary')
+    if submitted:
+        if not response.strip():
+            st.error(T('Wpisz odpowiedź przed zapisem.', 'Enter your answer before saving.'))
+        else:
+            st.session_state['m3_response'] = response.strip()
+            st.session_state['m3'] = True
+            st.success(T('Odpowiedź zapisana w tej sesji. Porównaj ją z przykładem poniżej.',
+                         'Answer saved in this session. Compare it with the example below.'))
+    worked_example(
+        '**A, koordynatorka kryzysowa**, ma najwyższy wynik dla wszystkich trzech miar. '
+        'Pytając o potencjalnego łącznika, wybrałabym **pośrednictwo**, bo pokazuje, czy inni są połączeni '
+        'krótkimi ścieżkami przechodzącymi przez A. Przeczytałabym też jej wiadomości i odpowiedzi, '
+        'żeby sprawdzić, czy proponowała działania i czy inni na nie reagowali.',
+        '**A, the crisis coordinator**, has the highest result on all three measures. For a potential connector, '
+        'I would choose **betweenness**, which asks whether short paths connecting others run through A. '
+        'I would also read her messages and the replies to see whether she proposed actions and how people responded.',
+        PL)
 
 elif page==menu[8]:
     intro(4,'Gra decyzyjna: trudna noc','Decision game: a difficult night','Podejmij decyzje, które wspierają współpracę i ograniczają ryzyko dezinformacji.','Choose responses that promote cooperation and reduce misinformation risk.')
@@ -403,6 +500,18 @@ elif page==menu[8]:
         score=scenario_score(picks)
         st.metric(T('Decyzje zgodne z dobrymi praktykami','Decisions consistent with good practice'),f'{score}/3')
         st.write(T('Najlepiej weryfikować niesprawdzone informacje, reagować empatycznie na obawy oraz oceniać liderów kilkoma kryteriami. To dydaktyczna informacja zwrotna, a nie zmierzony wpływ na zachowanie rzeczywistej grupy.','Good practice is to verify claims, respond empathetically and assess leadership using multiple measures. This is educational feedback, not a measured effect on a real group.'))
+        reasons = {
+            'source': ('Weryfikacja pozwala ustalić, czy ostrzeżenie można przekazać dalej na podstawie wiarygodnego źródła.',
+                       'Verification establishes whether a reliable source supports sharing the alert.'),
+            'support': ('Uznanie obaw wspiera rozmówczynię, a sprawdzona informacja daje jej podstawę do decyzji.',
+                        'Acknowledging the concern supports the resident, and verified information helps her decide what to do.'),
+            'network': ('Treść wiadomości i połączenia pomagają ustalić, czy aktywna osoba organizuje współpracę.',
+                        'Message content and links help establish whether an active person is organising cooperation.'),
+        }
+        best = {'source': 'verify', 'support': 'support', 'network': 'caution'}
+        for key, question, options in scenarios:
+            result = T('Twój wybór jest trafny.', 'Your choice fits.') if picks[key] == best[key] else T('Porównaj swój wybór.', 'Compare with your choice.')
+            st.markdown(f'**{question}** {result} **{dict(options)[best[key]]}**. {T(*reasons[key])}')
         st.session_state['m4']=True
     with st.expander(T('🔎 Co bada tu socjolog?','🔎 What would a sociologist investigate?')):
         st.write(T('Normy komunikacyjne, zaufanie do źródeł, wzajemne wsparcie, koordynację działań i wpływ osób na mobilizację grupy. W rzeczywistym badaniu należałoby porównać dane z obserwacjami i innymi źródłami.','Communication norms, trust, mutual support, coordination and influence on collective mobilization. A real study would triangulate the messages with other evidence.'))
@@ -451,6 +560,13 @@ elif page==menu[9]:
 words = ["wonderful", "terrified"]
 score = sum(lexicon.get(w, 0) for w in words)
 print(score)  # 0''',language='python')
+        st.text_area(T('Co zmieniło dodanie słowa do słownika?', 'What changed after adding the word?'),
+                     key='m5_lexicon_notes', height=95)
+        worked_example(
+            'W zdaniu startowym słownik daje **+2**, gdy bierze pod uwagę tylko „wonderful”. '
+            'Po dodaniu „terrified” z wagą **−2** wynik to zero. Zdanie nadal łączy pochwałę wykładu i obawę przed egzaminem.',
+            'In the starting sentence, the lexicon scores **+2** when it only sees “wonderful”. Adding “terrified” '
+            'with a weight of **−2** yields zero. The sentence still contains both praise for the lecture and fear of the exam.', PL)
     with tabs[1]:
         st.markdown(T('### 🧮 TF-IDF: które słowo wyróżnia wiadomość?',
                       '### 🧮 TF-IDF: which word distinguishes a message?'))
@@ -480,6 +596,13 @@ TF_IDF = TF * math.log(N / DF)
 print(round(TF_IDF, 2))  # {val:.2f}""",language='python')
             st.caption(T('Uproszczony wzór dydaktyczny; implementacje bibliotek mogą normalizować i wygładzać wyniki.',
                          'Simplified teaching formula; library implementations may apply smoothing and normalization.'))
+        st.text_area(T('Kiedy i dlaczego rośnie TF-IDF?', 'When and why does TF-IDF increase?'),
+                     key='m5_tfidf_notes', height=95)
+        worked_example(
+            'Gdy „flood” występuje trzy razy w wiadomości, waga rośnie, jeśli słowo pojawia się w mniejszej liczbie dokumentów. '
+            'Przy 10 dokumentach jest wyższa niż przy 50, bo rzadsze słowo bardziej wyróżnia wiadomość.',
+            'With “flood” occurring three times in a message, the weight rises when fewer documents contain it. '
+            'At 10 documents the weight is higher than at 50 because a rarer word helps distinguish the message.', PL)
     with tabs[2]:
         st.markdown(T('### 🎚️ Co robi klasyfikator?', '### 🎚️ What does a classifier do?'))
         st.write(T('Klasyfikator przydziela etykietę na podstawie cech tekstu. Najpierw przekształcamy tekst na liczby (np. TF-IDF), a następnie model, np. regresja logistyczna, oblicza wynik dla kategorii „strach”.',
@@ -519,6 +642,18 @@ labels = [score >= threshold for score in scores]
 print(labels)''',language='python')
             st.markdown(T('**Eksperyment:** zwiększ próg z 0,50 do 0,80. Które wiadomości przestaną otrzymywać etykietę „strach”?',
                           '**Experiment:** raise the threshold from 0.50 to 0.80. Which messages lose the “fear” label?'))
+        st.caption(T(
+            '**ID** to numer przykładu. **Wynik modelu** to liczba porównywana z progiem. **Ludzka etykieta** to punkt odniesienia '
+            'w symulacji. **Model przewidział strach** przy wyniku równym progowi lub wyższym.',
+            '**ID** names the example. **Model score** is the number compared with the threshold. **Human label** is the reference '
+            'in the simulation. The model predicts **fear** for any score at or above the threshold.'))
+        st.text_area(T('Które etykiety znikają i dlaczego?', 'Which labels disappear and why?'),
+                     key='m5_threshold_notes', height=95)
+        worked_example(
+            'Przy progu 0,50 model oznacza M1, M2, M4 i M6. Po zmianie na 0,80 zostaje tylko M1. '
+            'Znikają więc **M2, M4 i M6**. Ubywa jeden fałszywy alarm (M4) i pojawiają się dwa dodatkowe przeoczenia (M2 i M6).',
+            'At 0.50 the model flags M1, M2, M4 and M6. At 0.80 only M1 remains. '
+            '**M2, M4 and M6** lose the label. That removes one false alarm (M4) and adds two misses (M2 and M6).', PL)
     with tabs[3]:
         st.markdown(T('### 🔍 Czy dwóch koderów się zgadza?', '### 🔍 Do two coders agree?'))
         st.write(T('Jaccard mierzy część wspólną dwóch zestawów etykiet. F1 może też porównywać te same zestawy, ale w praktyce zwykle stosujemy go do oceny klasyfikatora wobec etykiet odniesienia.',
@@ -542,6 +677,13 @@ jaccard = len(A & B) / len(A | B)
 f1_sets = 2 * len(A & B) / (len(A) + len(B))
 print(jaccard, f1_sets)  # 0.333..., 0.5''',language='python')
         st.caption(T('To ćwiczenie o podobieństwie etykiet, nie dowód, że kodowanie jest trafne.','Similarity of labels does not prove that the interpretation is valid.'))
+        st.text_area(T('Które etykiety są wspólne i jak wpływają na wynik?', 'Which labels overlap, and how do they affect the scores?'),
+                     key='m5_agreement_notes', height=95)
+        worked_example(
+            'Oboje koderzy zaznaczyli „fear”. To jedna wspólna etykieta z trzech różnych, więc Jaccard wynosi **1/3**. '
+            'F1 dla zbiorów wynosi **2/4 = 0,50**, bo oboje koderzy wybrali po dwie etykiety, a wspólna jest jedna.',
+            'Both coders picked “fear”. There is one shared label among three unique labels, so Jaccard is **1/3**. '
+            'Set F1 is **2/4 = 0.50** because the coders selected two labels each and share one.', PL)
     if st.button(T('✅ Ukończ misję z sentymentu','✅ Complete the sentiment mission'),type='primary'):
         st.session_state['m5']=True
         st.success(T('Misja zaliczona! Możesz teraz napisać raport.', 'Mission complete! You can now write your report.'))
@@ -560,6 +702,14 @@ elif page==menu[10]:
     a=st.text_area(T('1. Jakie są Twoje obserwacje?','1. What do you observe?'),height=100,placeholder=T('Zapisz 2–3 zdania, np. na podstawie grafu.','Write 2–3 sentences grounded in the network.'))
     b=st.text_area(T('2. Jak wyjaśnisz wynik socjologicznie?','2. How do you interpret the result sociologically?'),height=100,placeholder=T('Współpraca, normy, zaufanie, wsparcie...','Cooperation, norms, trust, support...'))
     c=st.text_area(T('3. Jakie są ograniczenia?','3. What are the limitations?'),height=100,placeholder=T('Symulowane dane, definicja relacji, brak wiedzy o zachowaniach offline...','Synthetic data, tie definition, missing offline behaviour...'))
+    worked_example(
+        '**Obserwacja.** W fazie działań widać 10 połączeń skierowanych, a w przygotowaniach 7. '
+        '**Interpretacja.** W fazie działań w wymianę wiadomości adresowanych do konkretnych osób włączyło się więcej '
+        'postaci, co może wskazywać na szerszą koordynację. **Ograniczenie.** To symulacja czatu. '
+        'Żeby sprawdzić, czy zorganizowano więcej pomocy poza czatem, potrzebne byłyby dane o działaniach mieszkańców.',
+        '**Observation.** There were 10 directed links during response and 7 during preparation. '
+        '**Interpretation.** More characters took part in person-to-person contact during response, suggesting wider coordination. '
+        '**Limitation.** The chat is simulated. Evidence about residents’ actions would be needed to see whether more help was organised offline.', PL)
     if st.button(T('Sprawdź kompletność raportu','Check report completeness'),type='primary'):
         if all(len(x.strip())>=30 for x in [a,b,c]):
             st.success(T('Raport ma wszystkie trzy części. Sprawdź jeszcze, czy nie mylisz wyników symulacji z autentycznymi wynikami badania.','All three parts are present. Check that you do not confuse simulated results with real research findings.'))
