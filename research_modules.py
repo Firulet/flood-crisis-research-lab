@@ -298,26 +298,106 @@ print(len(filtered))''',pl)
         '**gratitude**, while “I’m happy” supports **joy**. Find your own evidence in the selected '
         'comment. If you suspect irony, an earlier reply or post could help you judge it.', pl)
 
+def sentiment_theory(pl):
+    """Student reading that precedes the published method comparison."""
+    st.markdown(T("""### Teoria: TextBlob, BERT i rola kontekstu
+
+Zdanie „Woda jest już przy drzwiach” może przekazywać informację i ostrzegać. **Sentyment** opisuje wydźwięk tekstu. **Funkcja wypowiedzi** mówi, co ona robi w rozmowie, np. informuje, ostrzega, prosi o pomoc lub mobilizuje. Gdy badamy emocje autora, same etykiety sentymentu są jedną z możliwych wskazówek.
+
+#### Jak działa TextBlob?
+
+Domyślny analizator **PatternAnalyzer** korzysta ze słownika i reguł. Szuka rozpoznawalnych słów i wyrażeń oraz oblicza ich łączny wkład w **biegunowość** tekstu. Wynik mieści się między −1 a +1. W zestawieniu z artykułu wyniki przedstawiono w trzech kategoriach: negatywnej, neutralnej i pozytywnej.
+
+Reguły mogą uwzględniać najbliższe otoczenie słowa. Na przykład w angielskim *good* ma dodatni wydźwięk, a *not good* zawiera negację, która zmienia jego ocenę. Wynik bliski zera może się pojawić zarówno wtedy, gdy tekst zawiera niewiele rozpoznawalnych ocen, jak i wtedy, gdy dodatnie i ujemne oceny się równoważą. Polski tekst w przykładach poniżej ilustruje mechanizm. Domyślny analizator jest przeznaczony do tekstów angielskich.
+
+#### Co zmienił Transformer i jak działa BERT?
+
+Transformer to architektura, czyli sposób zbudowania modelu. BERT wykorzystuje **samouwagę**, dzięki której reprezentacja fragmentu zdania może zależeć od innych jego fragmentów, także tych stojących po nim. Tekst dzieli się na **tokeny**, np. słowa lub ich części. Model uczy się zależności między nimi na dużych zbiorach tekstów.
+
+Podczas treningu wstępnego BERT uczył się m.in. uzupełniać zasłonięte tokeny. W zdaniu „Mieszkańcy poczuli […] gdy potwierdzono koniec zagrożenia” słowa po luce pomagają przewidzieć np. „ulgę”. Dostosowanie modelu do klasyfikacji sentymentu polega na uczeniu go przypisywania etykiet na podstawie przykładów. Konkretna wersja klasyfikatora może mieć np. trzy lub pięć kategorii.
+
+W porównaniu ze słownikiem i lokalnymi regułami zmienia się sposób oceny. Model może użyć **wyuczonych zależności w całym podanym tekście**. Odpowiedź „Tak, już jest” może oznaczać ulgę po pytaniu o przyjazd pomocy albo niepokój po pytaniu o wodę w piwnicy. Wskazówki z poprzedniej wiadomości są dostępne, jeśli podano ją modelowi razem z odpowiedzią.
+""","""### Theory: TextBlob, BERT and the role of context
+
+“The water has reached the front door” can give information and serve as a warning. **Sentiment** describes the tone of a text. **Communicative function** describes what an utterance does, such as informing, warning, requesting help or mobilising people. When studying an author’s emotions, sentiment labels are one possible source of evidence.
+
+#### How does TextBlob work?
+
+The default **PatternAnalyzer** uses a lexicon and rules. It looks for recognised words and expressions and combines their contributions into a **polarity** score between −1 and +1. The published comparison reports the scores in three categories: negative, neutral and positive.
+
+Rules can use a word’s immediate surroundings. For example, *good* has positive tone, and the negation in *not good* can change its contribution to the score. A score close to zero can arise when the text contains few recognised evaluations or when positive and negative evaluations balance each other. The default analyser is intended for English texts.
+
+#### What changed with the Transformer, and how does BERT work?
+
+A Transformer is a model architecture. BERT uses **self-attention**, so a representation of part of a sentence can depend on other parts, including words that follow it. The model splits the text into **tokens**, such as words or word fragments, and learns relationships between them from large collections of text.
+
+During pre-training, one task BERT learned was to predict masked tokens. In “Residents felt […] once officials confirmed the danger had passed”, words after the gap suggest an answer such as “relief”. Adapting the model for sentiment classification involves training it to assign labels from examples. A particular classifier may use three categories, five, or another set.
+
+Compared with a lexicon and local rules, the classification can draw on **learned relationships throughout the supplied text**. The reply “Yes, it has” can suggest relief after a question about help arriving or concern after a question about water reaching the basement. The earlier message is available as evidence when it is included in the model’s input.
+""", pl))
+
+    st.markdown(T("""#### Sześć fikcyjnych wiadomości z czatu
+
+Poniższe oceny pokazują możliwe interpretacje na potrzeby zajęć. Kolumna BERT zakłada klasyfikator, który ma etykietę neutralną.
+
+| Wiadomość | Podejście słownikowe (TextBlob) | Podejście kontekstowe (BERT) |
+|---|---|---|
+| „Przy szkole są worki z piaskiem.” | Mało jawnych ocen, więc możliwy wynik bliski zera. | Neutralna informacja o miejscu. Może pełnić funkcję organizacyjną. |
+| „Sytuacja nie jest dobra.” | Prosta negacja może zmienić wkład słowa „dobra”. | Całe wyrażenie sugeruje ocenę negatywną. |
+| „Woda jest już przy drzwiach.” | Opis stanu może dać wynik bliski zera. | Woda przy drzwiach i słowo „już” mogą sugerować zagrożenie. |
+| „Świetnie, kolejna droga zamknięta.” | „Świetnie” może przesunąć wynik w stronę dodatnią. | Zestawienie pochwały z utrudnieniem może wskazywać na ironię. |
+| „Baliśmy się w nocy, ale woda już opada.” | Słowo o obawie może obniżyć wynik. | „Ale” i „już” sygnalizują zmianę od obawy do możliwej ulgi. |
+| „Tak, już jest.” | Mało rozpoznawalnych sygnałów oceny. | Interpretacja zależy przede wszystkim od poprzedniego pytania. |
+""","""#### Six fictional chat messages
+
+The labels below illustrate plausible readings for this exercise. The BERT column assumes a classifier with a neutral label.
+
+| Message | Lexicon-based approach (TextBlob) | Contextual approach (BERT) |
+|---|---|---|
+| “The sandbags are outside the school.” | Few explicit evaluations, so the score may be close to zero. | Neutral information about a location. Its function may be to coordinate action. |
+| “The situation is not good.” | Simple negation can change the contribution of “good”. | The whole phrase suggests a negative evaluation. |
+| “The water has already reached the front door.” | A description of conditions may score close to zero. | Water at the door and “already” may signal danger. |
+| “Great, another road is closed.” | “Great” may push the score in a positive direction. | The contrast between praise and disruption may signal irony. |
+| “We were afraid at night, but the water is going down now.” | Words expressing fear may lower the score. | “But” and “now” signal a shift from fear to possible relief. |
+| “Yes, it has.” | Few recognisable clues to tone. | The reading depends mainly on the preceding question. |
+""", pl))
+    st.markdown(T(
+        '**Sprawdź się.** Jak obie metody mogłyby ocenić „Super, syrena znów wyje. Ktoś wie, czy to próba?” '
+        'Co nadawca robi za pomocą tego pytania i jaki kontekst pomógłby Ci zinterpretować wydźwięk?',
+        '**Check your understanding.** How might the two approaches assess “Great, the siren is going off again. Does anyone know if it’s a test?” '
+        'What is the sender doing with the question, and what context would help you interpret the tone?', pl))
+    worked_example(
+        'Słownik może wykorzystać „super” jako dodatnią wskazówkę. Zestawienie tej pochwały z „znów wyje” '
+        'może sugerować ironię albo irytację. Pytanie służy sprawdzeniu informacji. '
+        'Pomogłoby wcześniejsze ogłoszenie o syrenie lub odpowiedzi na czacie.',
+        'The lexicon may treat “great” as a positive clue. Pairing it with “going off again” could suggest irony or irritation. '
+        'The sender is trying to verify information. An earlier announcement about the siren or replies in the chat would help.', pl)
+    st.caption(T(
+        'Źródła teorii: [dokumentacja TextBlob](https://textblob.readthedocs.io/en/stable/api_reference.html) '
+        'i [Devlin i in. (2019), artykuł wprowadzający BERT](https://aclanthology.org/N19-1423/).',
+        'Theory sources: [TextBlob documentation](https://textblob.readthedocs.io/en/stable/api_reference.html) '
+        'and [Devlin et al. (2019), the BERT paper](https://aclanthology.org/N19-1423/).', pl))
+
+
 def comparison(pl):
     st.caption(T('ROZDZIAŁ 4 · PORÓWNANIE METOD Z ARTYKUŁU','CHAPTER 4 · METHODS COMPARED IN THE PAPER',pl))
     st.title(T('Jak to samo badanie zmienia się wraz z metodą?','How does the method change the findings?',pl))
-    st.markdown(T('''### Najpierw przeczytaj
+    sentiment_theory(pl)
+    st.markdown(T("""### Wyniki z artykułu
 
-W artykule Bereniki Dyczek o komunikacji podczas zagrożenia powodziowego zestawiono analizy **TextBlob** i **BERT** zastosowane do komunikatów z grupy WhatsApp. TextBlob daje w artykule trzy kategorie: pozytywną, negatywną i neutralną. Model BERT przedstawiono w pięciu kategoriach od bardzo negatywnej do bardzo pozytywnej. **Nie wolno zestawiać słupków jeden do jednego**, jakby etykiety były identyczne.
+Berenika Dyczek porównała TextBlob i BERT na wiadomościach z grupy WhatsApp podczas zagrożenia powodziowego we Wrocławiu w 2024 r. Wykres przedstawia wyniki opublikowane w rozdziale. Kategorie TextBlob i BERT mają różny zakres: jedna metoda ma trzy klasy, druga pięć.
 
-**Co bada ankieta?** Deklarowane stanowisko wobec sformułowanego pytania w określonej populacji. **Co bada sentyment?** Modelowy wydźwięk konkretnych tekstów. **Co bada sieć?** Zdefiniowane interakcje między aktorami. Zmiana narzędzia zmienia mierzony konstrukt — czasem także samą jednostkę analizy.
+**Jak ocenić trafność?** Porównaj etykiety obu metod z ręcznym kodowaniem tej samej próbki, według wspólnych reguł. Miary takie jak precision, recall i F1 można wtedy policzyć na podstawie zgodności z tym kodowaniem.
 
-Ważne ograniczenie: widząc inne rozkłady TextBlob i BERT, **nie możemy automatycznie uznać BERT za dokładniejszy**. Trzeba zestawić przewidywania z ręcznie zakodowaną próbą i wyliczyć wskaźniki jakości, np. precision, recall oraz F1. Nie znamy emocji autorów wyłącznie na podstawie ich postów.
+**Co jest jednostką analizy?** W analizie sentymentu tutaj jest to wiadomość. W ankiecie jednostką jest respondent, a w analizie sieci można analizować osoby i połączenia między nimi. Ustal, czy formułujesz wniosek o wydźwięku tekstów, deklaracjach ludzi, czy kontaktach.
+""","""### Published findings
 
-**Wyniki poniżej pochodzą z publikacji, nie z nowego uruchomienia modeli.** Nie przetwarzamy tutaj prywatnych wiadomości.''','''### Read first
+Berenika Dyczek compared TextBlob and BERT on WhatsApp messages from the 2024 flood threat in Wrocław. The chart shows results published in the chapter. The TextBlob and BERT class systems differ in scope: one uses three categories and the other five.
 
-In Berenika Dyczek's published study of WhatsApp communication during the Wrocław 2024 flood threat, **TextBlob** and **BERT** were used to classify message sentiment. The paper reports three TextBlob categories (positive, negative, neutral) and five BERT categories (very negative to very positive). **These are not identical class systems**, so their bars cannot be directly matched category by category.
+**How can you assess accuracy?** Compare both sets of labels with manual coding of the same sample under shared rules. You can then calculate metrics such as precision, recall and F1 using that coding as the reference.
 
-**What does a survey measure?** Reported position on a clearly formulated question in a defined population. **What does sentiment measure?** Model-assigned tone of particular texts. **What does a network represent?** Operationally defined interactions between actors. Changing a method can change the construct and unit of analysis.
-
-Different TextBlob and BERT distributions **do not automatically demonstrate greater accuracy**. Predictions would need independent validation with manually annotated messages and metrics such as precision, recall and F1. A text alone does not reveal the author's inner feelings.
-
-**The percentages below are published results, not a fresh run of either model.** No private WhatsApp messages are processed here.''',pl))
+**What is the unit of analysis?** Here, sentiment analysis looks at messages. A survey looks at respondents, and a network analysis may look at people and the links between them. Check whether your conclusion concerns the tone of texts, what people report, or who contacted whom.
+""", pl))
     st.caption(ARTICLE)
     view=st.radio(T('Wybierz model opisany w artykule','Choose a model reported in the article',pl),['TextBlob','BERT'],horizontal=True)
     d=ARTICLE_TEXTBLOB if view=='TextBlob' else ARTICLE_BERT
