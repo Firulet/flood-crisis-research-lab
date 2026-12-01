@@ -184,6 +184,173 @@ def network_figure(G,focus=None,highlight=None,positions=None,removed_node=None)
         fig.update_yaxes(range=[min(y)-0.25,max(y)+0.25])
     return fig
 
+def report_evidence(messages):
+    """Show the three fictional sources for the final report."""
+    survey_tab, interview_tab, chat_tab = st.tabs([
+        T('A. Ankieta', 'A. Survey'), T('B. Wywiady', 'B. Interviews'),
+        T('C. Czat i sentyment', 'C. Chat and sentiment'),
+    ])
+    with survey_tab:
+        st.write(T(
+            'Krótka dobrowolna ankieta wśród mieszkańców fikcyjnego osiedla. W każdej z dwóch rund zebrano '
+            '40 kompletnych odpowiedzi. Porównujemy rundy anonimowe. Tożsamości respondentów nie były łączone.',
+            'A short opt-in survey of residents in the fictional neighbourhood. Each round collected 40 complete '
+            'responses. The rounds are anonymous, with no respondent matching across rounds.'))
+        phases = [T('Przygotowanie', 'Preparation'), T('Działania', 'Response')]
+        options = {
+            'instructions': (T('Wiem, gdzie i kiedy mogę uzyskać pomoc.',
+                               'I know where and when I can get help.'), ((14, 10, 16), (29, 5, 6))),
+            'worry': (T('Obawiam się zalania w najbliższych godzinach.',
+                        'I am worried about flooding in the next few hours.'), ((24, 6, 10), (23, 7, 10))),
+            'involvement': (T('Wiem, jak samodzielnie włączyć się w pomoc.',
+                              'I know how to get involved in helping.'), ((16, 9, 15), (28, 6, 6))),
+        }
+        item = st.selectbox(T('Wybierz stwierdzenie z ankiety', 'Choose a survey statement'),
+                            tuple(options), format_func=lambda key: options[key][0], key='m6_survey_item')
+        responses = [T('Zgadzam się', 'Agree'), T('Trudno powiedzieć', 'Unsure'), T('Nie zgadzam się', 'Disagree')]
+        _, rounds = options[item]
+        fig = go.Figure()
+        for i, label in enumerate(responses):
+            rates = [100 * counts[i] / sum(counts) for counts in rounds]
+            fig.add_bar(x=phases, y=rates, name=label, text=[f'{rate:g}%' for rate in rates],
+                        textposition='inside', marker_color=('#267e77', '#b9c9d2', '#a34335')[i])
+        fig.update_layout(barmode='stack', height=310, margin=dict(t=24, b=24),
+                          yaxis=dict(title=T('Odsetek odpowiedzi (%)', 'Share of responses (%)'), range=[0, 100]),
+                          legend=dict(orientation='h', y=-0.16))
+        st.plotly_chart(fig, use_container_width=True, key='m6_survey_chart')
+        counts_table = pd.DataFrame([
+            (phase, sum(counts), *counts) for phase, counts in zip(phases, rounds)
+        ], columns=[T('Faza', 'Phase'), T('Liczba respondentów', 'Respondents'), *responses])
+        st.dataframe(counts_table, hide_index=True, use_container_width=True)
+        st.caption(T(
+            'Słupki pokazują procent odpowiedzi w rundzie, a tabela pokazuje liczbę osób. Różnica między rundami '
+            'może wynikać zarówno ze zmiany sytuacji, jak i z tego, kto wypełnił ankietę.',
+            'Bars show percentages within each round and the table shows headcounts. Differences may reflect '
+            'either a change in the situation or differences in who answered the survey.'))
+
+    with interview_tab:
+        st.write(T(
+            'Sześć fikcyjnych wypowiedzi z wywiadów po akcji. Rozmówcy wspominają przygotowania i działania. '
+            'Wybierz cytat, który wyjaśnia wzór widoczny w ankiecie, oraz sprawdź, czy inny rozmówca opisuje wyjątek.',
+            'Six fictional excerpts from interviews after the response. Speakers recall preparation and response. Choose a quote '
+            'that helps explain a survey pattern, then check whether another speaker describes an exception.'))
+        excerpts = [
+            ('W1', T('Mieszkanka', 'Resident'), T(
+                'Na początku czytałam wszystko po kolei i nadal nie wiedziałam, gdzie są worki. Później przypięto adres szkoły '
+                'i godziny dyżurów. Wreszcie mogłam zaplanować, kiedy przyjść.',
+                'At first I read everything and still did not know where the sandbags were. Later they pinned the school address '
+                'and shift times. I could finally plan when to go.')),
+            ('W2', T('Wolontariuszka', 'Volunteer'), T(
+                'Z listą dyżurów łatwiej było się zgłosić. Mimo to przed nocną zmianą dalej się bałam, bo woda rosła.',
+                'The shift list made it easier to sign up. I was still afraid before the night shift because the water kept rising.')),
+            ('W3', T('Mieszkaniec poza osiedlem', 'Resident who was away'), T(
+                'Na czacie przeczytałem, że komunikat jest niepotwierdzony. Więcej dowiedziałem się, gdy zadzwoniła sąsiadka '
+                'i powiedziała, kto sprawdził sytuację na miejscu.',
+                'The chat said the report was unconfirmed. I learned more when a neighbour called and said who had checked '
+                'the situation in person.')),
+            ('W4', T('Osoba pomagająca w transporcie', 'Transport volunteer'), T(
+                'W grupie padało wiele pytań. Zadanie dostałem dopiero wtedy, kiedy ktoś napisał do mnie wprost, '
+                'że potrzebuje samochodu do przewiezienia worków.',
+                'There were lots of questions in the group. I got a task when someone wrote to me directly to say '
+                'they needed a car to move sandbags.')),
+            ('W5', T('Mieszkanka bez stałego dostępu do internetu', 'Resident with limited internet access'), T(
+                'Nawet kiedy czat działał już sprawnie, nadal nie wiedziałam, gdzie zapytać o pomoc. '
+                'Godziny dyżuru podała mi osoba, którą spotkałam pod szkołą.',
+                'Even once the chat was running smoothly, I still did not know where to ask for help. '
+                'Someone I met outside the school told me the shift times.')),
+            ('W6', T('Osoba z patrolu', 'Patrol volunteer'), T(
+                '„Nie zauważyliśmy nowego problemu” zabrzmiało jak zwykły raport. Dla nas to była ulga, '
+                'bo przez ostatnią godzinę czekaliśmy na potwierdzenie.',
+                '“We didn’t spot a new problem” sounded like a routine report. To us it was a relief because we had been '
+                'waiting for confirmation for the past hour.')),
+        ]
+        for identifier, role, excerpt in excerpts:
+            st.markdown(f'**{identifier} · {role}**')
+            st.markdown(f'> {excerpt}')
+        st.caption(T(
+            'Identyfikator W1–W6 oznacza fragment wywiadu. Cytat pomaga wyjaśnić doświadczenie rozmówcy. '
+            'Sześć wypowiedzi nie daje podstaw do oszacowania, jak często takie doświadczenie wystąpiło na całym osiedlu.',
+            'W1–W6 identify interview excerpts. A quote helps explain an individual experience. Six excerpts cannot '
+            'estimate how often that experience occurred across the neighbourhood.'))
+
+    with chat_tab:
+        st.write(T(
+            'Te same 34 fikcyjne wiadomości co w poprzednich misjach. Każdej przypisano dwie ilustracyjne etykiety, '
+            'żeby przećwiczyć porównanie podejścia słownikowego z kontekstowym. Etykiety przygotowano ręcznie na potrzeby zajęć.',
+            'These are the same 34 fictional messages as in the earlier missions. Each has two illustrative labels '
+            'for comparing a lexicon-based approach with a contextual one. The labels were constructed by hand for this exercise.'))
+        # One pair for each message ID. Codes range from very negative (-2) to very positive (2).
+        examples = {
+            1:(0,0), 2:(1,1), 3:(0,0), 4:(0,0), 5:(0,1), 6:(0,0), 7:(0,0), 8:(1,2),
+            9:(0,-2), 10:(0,0), 11:(0,0), 12:(0,1), 13:(0,0), 14:(0,-1), 15:(0,0), 16:(0,-1), 17:(0,0),
+            18:(1,2), 19:(0,-1), 20:(0,1), 21:(0,1), 22:(-1,0), 23:(1,2), 24:(0,-1), 25:(0,0),
+            26:(0,0), 27:(0,1), 28:(-1,-1), 29:(0,0), 30:(1,2), 31:(1,2), 32:(1,1), 33:(0,1), 34:(0,1),
+        }
+        categories = {
+            -2:T('Bardzo negatywny', 'Very negative'), -1:T('Negatywny', 'Negative'),
+            0:T('Neutralny', 'Neutral'), 1:T('Pozytywny', 'Positive'), 2:T('Bardzo pozytywny', 'Very positive'),
+        }
+        approaches = (T('Słownikowe (jak TextBlob)', 'Lexicon-based (like TextBlob)'),
+                      T('Kontekstowe (jak BERT)', 'Contextual (like BERT)'))
+        phase_names = [PHASES_PL[phase] if PL else phase for phase in PHASES]
+        method = st.radio(T('Podejście na wykresie', 'Approach shown in the chart'), (0, 1),
+                          format_func=lambda value: approaches[value], horizontal=True, key='m6_chat_method')
+        classified = [(message, *examples[message['id']]) for message in messages]
+        counts = Counter((row[0]['phase'], row[method + 1]) for row in classified)
+        fig = go.Figure()
+        colors = {-2:'#972d32', -1:'#cb6c5a', 0:'#a6bac6', 1:'#4c9681', 2:'#22695e'}
+        for category in (categories if method else (-1, 0, 1)):
+            values = [counts[phase, category] for phase in PHASES]
+            fig.add_bar(x=phase_names, y=values, name=categories[category], marker_color=colors[category],
+                        text=[str(value) if value else '' for value in values], textposition='inside')
+        fig.update_layout(barmode='stack', height=310, margin=dict(t=24, b=24),
+                          yaxis=dict(title=T('Liczba wiadomości', 'Number of messages'), dtick=2),
+                          legend=dict(orientation='h', y=-0.17))
+        st.plotly_chart(fig, use_container_width=True, key='m6_sentiment_chart')
+        st.caption(T(
+            'Każdy słupek obejmuje wszystkie wiadomości w danej fazie. Aby porównać fazy, uwzględnij ich różną liczbę wiadomości.',
+            'Each bar contains all messages in one phase. When comparing phases, account for different totals.'))
+
+        fig = go.Figure()
+        polarity = {-2: -1, -1: -1, 0: 0, 1: 1, 2: 1}
+        counts_by_sign = Counter(
+            (message['phase'], polarity[lexical] == polarity[contextual])
+            for message, lexical, contextual in classified
+        )
+        for same, color, label in (
+            (True, '#497d89', T('Ten sam wydźwięk', 'Same polarity')),
+            (False, '#a34335', T('Różny wydźwięk', 'Different polarity')),
+        ):
+            values = [counts_by_sign[phase, same] for phase in PHASES]
+            fig.add_bar(x=phase_names, y=values, name=label, text=values, textposition='outside', marker_color=color)
+        fig.update_layout(barmode='group', height=290, margin=dict(t=24, b=24),
+                          yaxis=dict(title=T('Liczba wiadomości', 'Number of messages'), dtick=2, rangemode='tozero'),
+                          legend=dict(orientation='h', y=-0.19))
+        st.plotly_chart(fig, use_container_width=True, key='m6_disagreement_chart')
+        st.caption(T(
+            'Na drugim wykresie porównujemy tylko wydźwięk: ujemny, neutralny lub dodatni. „Pozytywny” i „bardzo pozytywny” '
+            'liczą się tu jako ten sam wydźwięk.',
+            'The second chart compares only polarity: negative, neutral or positive. “Positive” and “very positive” '
+            'count as the same polarity here.'))
+        phase_filter = st.selectbox(T('Wiadomości z fazy', 'Messages from phase'), (None, *PHASES),
+                                    format_func=lambda phase: (PHASES_PL[phase] if PL else phase) if phase else T('Wszystkie fazy', 'All phases'),
+                                    key='m6_chat_phase')
+        rows = [
+            (f"#{message['id']}", PHASES_PL[message['phase']] if PL else message['phase'],
+             message['text_pl' if PL else 'text_en'], categories[lexical], categories[contextual])
+            for message, lexical, contextual in classified if phase_filter is None or message['phase'] == phase_filter
+        ]
+        st.dataframe(pd.DataFrame(rows, columns=['ID', T('Faza', 'Phase'), T('Wiadomość', 'Message'), *approaches]),
+                     hide_index=True, use_container_width=True)
+        worked_example(
+            'Wiadomość **#14** pyta o potwierdzenie informacji i wspomina, że nadawca jest poza domem. '
+            'Ocena słownikowa jest neutralna, a kontekstowa negatywna. To może być sygnał niepewności. '
+            'Żeby rozstrzygnąć, przydałaby się wcześniejsza wiadomość, do której odnosi się pytanie.',
+            'Message **#14** asks for confirmation and mentions that the sender is away from home. The lexical label '
+            'is neutral and the contextual label is negative. The question could signal uncertainty. The earlier post '
+            'it refers to would help clarify the interpretation.', PL)
+
+
 if page==menu[1]:
     reading(PL)
 elif page==menu[2]:
@@ -689,44 +856,81 @@ print(jaccard, f1_sets)  # 0.333..., 0.5''',language='python')
         st.success(T('Misja zaliczona! Możesz teraz napisać raport.', 'Mission complete! You can now write your report.'))
 
 elif page==menu[10]:
-    intro(6,'Twój pierwszy raport badawczy','Your first research report','Połącz obserwacje z sieci, interpretację tekstów i ograniczenia danych.','Combine network observations, text interpretation and data limitations.')
-    G=graph(RS);mm=measure(G);vol=Counter(r['sender'] for r in RS)
-    st.markdown(T('### Wybierz pytanie badawcze','### Choose a research question'))
-    questions=[T('Kto koordynuje pomoc?','Who coordinates mutual aid?'),T('Jak zmienia się komunikacja w fazach kryzysu?','How does communication change over crisis phases?'),T('Dlaczego sama liczba wiadomości nie wystarcza do ustalenia lidera?','Why is message count not enough to identify a leader?')]
-    q=st.selectbox(T('Pytanie','Question'),questions)
-    st.write(T('**Podstawowe wyniki symulacji:**','**Basic simulation results:**'))
-    c1,c2,c3=st.columns(3);c1.metric(T('Postacie','Actors'),len(PEOPLE));c2.metric(T('Wiadomości','Messages'),len(RS));c3.metric(T('Relacje','Links'),mm['links'])
-    st.write(T('**Uwaga:** są to wyniki nowej fikcyjnej gry, nie wyniki z artykułu ani z oryginalnej grupy WhatsApp.','**Note:** these are results of the fictional game, not results from the paper or the original WhatsApp group.'))
-    st.subheader(T('Dwie lektury do raportu', 'Two readings for the report'))
+    intro(6, 'Twój pierwszy raport badawczy', 'Your first research report',
+          'Wyjaśnij, jak mieszkańcy fikcyjnego osiedla komunikowali się podczas zagrożenia powodziowego.',
+          'Explain how residents in a fictional neighbourhood communicated during a flood threat.')
     st.write(T(
-        'W raporcie oprzyj obserwacje na wynikach symulacji. W interpretacji odwołaj się do jednego wniosku '
-        'z poniższych lektur i wyjaśnij, jak pomaga Ci zrozumieć wynik.',
-        'Base your observations on the simulation results. In your interpretation, draw on one idea from '
-        'the readings below and explain how it helps you understand the result.'))
+        'Po akcji mieszkańcy chcą się dowiedzieć, które sposoby komunikacji ułatwiły organizację pomocy '
+        'i jakie problemy pozostały. Przygotuj dla nich krótki raport na podstawie ankiety, wywiadów i czatu.',
+        'After the response, residents want to know which ways of communicating helped organise assistance '
+        'and what problems remained. Write them a short report based on survey, interview and chat evidence.'))
+    questions = {
+        'guidance': T('Czy łatwiej było znaleźć pomoc i czy mieszkańcy mniej się obawiali?',
+                      'Did finding help become easier, and did residents worry less?'),
+        'coordination': T('Co pomagało mieszkańcom włączyć się w działania i komu było trudniej?',
+                          'What helped residents get involved, and who still faced barriers?'),
+        'sentiment': T('Co można wywnioskować o obawach mieszkańców z ankiety, wywiadów i klasyfikacji czatu?',
+                       'What can the survey, interviews and chat labels tell us about residents’ concerns?'),
+    }
+    question = st.selectbox(T('Wybierz pytanie badawcze', 'Choose a research question'), tuple(questions),
+                            format_func=questions.get, key='m6_question')
+    q = questions[question]
+    prompts = {
+        'guidance': T('Zestaw w ankiecie wiedzę o pomocy z obawą przed zalaniem. Poszukaj w wywiadzie wyjaśnienia tej różnicy.',
+                      'Compare knowing where to get help with concern about flooding. Look for an interview excerpt that explains the difference.'),
+        'coordination': T('Porównaj w ankiecie wiedzę o tym, jak się włączyć. Sprawdź w wywiadach i na czacie rolę konkretnych instrukcji i kontaktów.',
+                          'Compare reports of knowing how to get involved. Check what interviews and chat show about specific instructions and contacts.'),
+        'sentiment': T('Porównaj odpowiedzi o obawach w obu rundach. Sprawdź przykłady, w których etykiety czatu różnią się między podejściami.',
+                       'Compare concern in the two survey rounds. Examine examples where the chat labels differ between the approaches.'),
+    }
+    st.info(prompts[question])
+    st.subheader(T('Materiały do analizy', 'Evidence to analyse'))
+    st.caption(T('Ankieta, wywiady, czat i jego etykiety są fikcyjnymi materiałami z tego samego scenariusza.',
+                 'The survey, interviews, chat and labels are fictional materials from the same scenario.'))
+    report_evidence(RS)
+
+    st.subheader(T('Dwie lektury do raportu', 'Two readings for the report'))
+    st.write(T('Przy interpretacji odwołaj się do konkretnego wniosku lub pojęcia z przynajmniej jednej lektury.',
+               'In your interpretation, use a specific finding or concept from at least one of the readings.'))
     book_url = 'https://wuwr.eu/wp-content/uploads/2025/12/buraczewski-i-inni-bad-ai_ebook.pdf'
     st.markdown(T('#### 1. Berenika Dyczek — komunikacja podczas zagrożenia powodziowego',
                   '#### 1. Berenika Dyczek — communication during the flood threat'))
     st.markdown(T(
-        '**Co badano?** Wiadomości z grupy WhatsApp utworzonej w celu organizowania pomocy podczas '
-        'zagrożenia powodziowego we Wrocławiu w 2024 r. Autorka porównała wyniki analizy sentymentu '
-        'za pomocą TextBlob i BERT-u oraz przyjrzała się funkcjom wypowiedzi, takim jak informowanie, '
-        'mobilizowanie i koordynowanie działań.\n\n'
-        '**Co pokazała analiza?** TextBlob przypisał etykietę neutralną 93,82% wiadomości. W analizie BERT-em '
-        'odsetek wyniósł 18,4%, a najczęstszą z pięciu klas była „bardzo negatywna” (38,8%). '
-        'Taka różnica pokazuje, jak wybór narzędzia i etykiet zmienia obraz tego samego czatu. '
-        'Żeby porównać trafność, trzeba byłoby sprawdzić wyniki obu metod na tej samej próbce wiadomości '
-        'ocenionych według wspólnych zasad. W części o liderach autorka uwzględniła aktywność, wydźwięk '
-        'oraz funkcję i styl wypowiedzi. W raporcie możesz wykorzystać to podejście, sprawdzając, '
-        'jakie zadania postać proponuje i jak reagują na to inni.',
-        '**What was studied?** The messages came from a WhatsApp group set up to organise help during the '
-        '2024 flood threat in Wrocław. Dyczek compared TextBlob and BERT sentiment results and looked at '
-        'what messages did, such as informing people, mobilising volunteers and coordinating action.\n\n'
-        '**What did the analysis show?** TextBlob labelled 93.82% of messages neutral. With BERT, 18.4% were '
-        'neutral and “very negative” was the most frequent of five categories (38.8%). This shows how the '
-        'tool and its label set shape the picture of the same chat. Comparing accuracy would require '
-        'checking both methods on the same set of messages assessed using common criteria. To identify '
-        'leaders, the chapter combined activity, sentiment and the function and style of messages. In your '
-        'report, you can use that approach by looking at the tasks a character proposes and how others respond.'))
+        '**Materiał i cel badania (s. 152–153).** Autorka przeanalizowała wypowiedzi z grupy WhatsApp '
+        'utworzonej do organizowania pomocy przy zagrożeniu powodziowym we Wrocławiu. Obserwacja objęła rozmowy '
+        'od 16 września do 20 października 2024 r. Rozdział pyta o wydźwięk komunikatów i pokazuje, jak sprawdzać '
+        'ich funkcję, np. informowanie, mobilizowanie lub rozdzielanie zadań.\n\n'
+        '**Jak działały metody (s. 150–156).** TextBlob dał wynik biegunowości, przedstawiony w trzech grupach. '
+        'Klasyfikator oparty na BERT uwzględniał powiązania między słowami w analizowanej wiadomości i wybierał '
+        'jedną z pięciu klas. W przykładzie pytania o wodę po drugiej stronie polderu TextBlob zwrócił neutralny wynik, '
+        'a BERT etykietę negatywną. Pytanie można czytać jako prośbę o informację lub jako sygnał obawy. '
+        'Kontekst słów w jednej wiadomości i wcześniejsze wpisy w rozmowie to dwa różne źródła wskazówek.\n\n'
+        '**Wyniki i porównywalność (s. 153–157).** TextBlob oznaczył jako neutralne 93,82% wiadomości. W analizie BERT-em '
+        'było to 18,4%, a najliczniejszą kategorią było „bardzo negatywne” (38,8%). Różnica opisuje rozkład etykiet. '
+        'Aby porównać trafność, trzeba uzgodnić wspólną skalę i ocenić oba narzędzia względem tej samej próbki '
+        'zakodowanej przez ludzi. Także wykres sentymentu w czasie pokazuje zmiany w klasyfikacji wiadomości. '
+        'Interpretacja przyczyn tych zmian wymaga sprawdzenia, o czym i w jakich okolicznościach pisano.\n\n'
+        '**Liderzy i funkcja wypowiedzi (s. 158–162).** W identyfikacji liderów autorka zestawiła liczbę wiadomości, '
+        'sentyment oraz funkcję i styl wypowiedzi. Ogłoszenie terminu zbiórki może być neutralne w wydźwięku '
+        'i jednocześnie organizować działanie. W raporcie pokaż, czego dowiedziałaś lub dowiedziałeś się z samej treści '
+        'wiadomości i jak uzupełniły to ankieta i wywiad.',
+        '**Material and aim (pp. 152–153).** The chapter analyses a WhatsApp group created to organise assistance '
+        'during the Wrocław flood threat. The conversation spans 16 September to 20 October 2024. The chapter asks '
+        'about the tone of messages and examines functions such as informing people, mobilising volunteers and assigning tasks.\n\n'
+        '**How the methods worked (pp. 150–156).** TextBlob produced a polarity score reported in three groups. '
+        'The BERT-based classifier used relationships among words in the message to choose one of five classes. '
+        'TextBlob labelled a question about water on the far side of the polder neutral, while BERT labelled it negative. '
+        'The question could be a request for information or a sign of concern. Words within the message and '
+        'previous posts provide two different sources of context.\n\n'
+        '**Results and comparability (pp. 153–157).** TextBlob labelled 93.82% of messages neutral. With BERT the '
+        'figure was 18.4%, with “very negative” the largest category (38.8%). This difference describes the distribution '
+        'of labels. To compare accuracy, use a shared scale and check both tools against the same human-coded sample. '
+        'The time chart also shows changes in message classifications. Explaining those changes requires examining '
+        'what people were discussing and what was happening at the time.\n\n'
+        '**Leadership and message function (pp. 158–162).** The chapter combines message counts, sentiment, '
+        'and the function and style of messages to identify leaders. Announcing a meeting time can have a neutral '
+        'tone and still coordinate action. In your report, show what the text tells you and how the survey and '
+        'interview evidence add to it.'))
     st.caption(T(
         f'B. Dyczek (2025), *Analiza sentymentu w sytuacjach kryzysowych. Wykorzystanie AI do badania dynamiki '
         f'komunikacji w grupach WhatsApp w czasie kryzysu*. W: *Bad AI. Nauka w erze sztucznej inteligencji*, '
@@ -758,26 +962,65 @@ elif page==menu[10]:
         f'sztucznej inteligencji*, s. 123–140. [Przeczytaj rozdział w e-booku wydawcy]({book_url}#page=123).',
         f'P. Rychlikowski (2025), *O modelach językowych i ich zastosowaniach*. In *Bad AI. Nauka w erze '
         f'sztucznej inteligencji*, pp. 123–140. [Read the chapter in the publisher’s ebook (Polish)]({book_url}#page=123).'))
-    a=st.text_area(T('1. Jakie są Twoje obserwacje?','1. What do you observe?'),height=100,placeholder=T('Zapisz 2–3 zdania, np. na podstawie grafu.','Write 2–3 sentences grounded in the network.'))
-    b=st.text_area(T('2. Jak wyjaśnisz wynik socjologicznie?','2. How do you interpret the result sociologically?'),height=100,placeholder=T('Współpraca, normy, zaufanie, wsparcie...','Cooperation, norms, trust, support...'))
-    c=st.text_area(T('3. Jakie są ograniczenia?','3. What are the limitations?'),height=100,placeholder=T('Symulowane dane, definicja relacji, brak wiedzy o zachowaniach offline...','Synthetic data, tie definition, missing offline behaviour...'))
+    st.subheader(T('Napisz raport', 'Write the report'))
+    st.write(T(
+        'Odpowiedz na wybrane pytanie. Podaj dwie wartości z ankiety, zacytuj fragment wywiadu z jego ID '
+        'i omów etykiety obu metod dla jednej wiadomości z czatu. Zestaw te trzy źródła, odwołaj się do lektury '
+        'i podaj ograniczenie Twojego wniosku.',
+        'Answer the question you selected. Cite two survey values, quote an interview excerpt with its ID, '
+        'and discuss the labels from both approaches for one chat message. Bring the three sources together, '
+        'refer to a reading and state a limitation of your conclusion.'))
+    sections = (
+        ('survey', T('1. Ankieta', '1. Survey'),
+         T('Podaj stwierdzenie, porównywane rundy i dwie wartości. Co się zmieniło?', 'Give the statement, survey rounds and two values. What changed?')),
+        ('interview', T('2. Wywiad', '2. Interview'),
+         T('Podaj ID, zacytuj krótki fragment i wyjaśnij, co wnosi do porównania.', 'Give an ID, quote a short excerpt and explain what it adds.')),
+        ('sentiment', T('3. Sentyment na czacie', '3. Chat sentiment'),
+         T('Podaj ID wiadomości i obie etykiety. Uzasadnij interpretację fragmentem tekstu.', 'Give the message ID and both labels. Use words from the message to explain your interpretation.')),
+        ('interpretation', T('4. Wniosek i odwołanie do lektury', '4. Conclusion and reading'),
+         T('Gdzie źródła są zgodne, a gdzie pokazują różne aspekty sytuacji? Wskaż pojęcie lub wynik z lektury.',
+           'Where do the sources agree, and where do they capture different aspects? Name a concept or finding from a reading.')),
+        ('limits', T('5. Ograniczenia', '5. Limitations'),
+         T('Czego nie można ustalić na podstawie tych danych i co jeszcze należałoby sprawdzić?',
+           'What remains unknown, and what else would you need to check?')),
+    )
+    answers = {}
+    for key, title, prompt in sections:
+        answers[key] = st.text_area(title, height=100, placeholder=prompt, key=f'm6_report_{key}').strip()
     worked_example(
-        '**Obserwacja.** W fazie działań widać 10 połączeń skierowanych, a w przygotowaniach 7. '
-        '**Interpretacja.** W fazie działań w wymianę wiadomości adresowanych do konkretnych osób włączyło się więcej '
-        'postaci, co może wskazywać na szerszą koordynację. Za Dyczek (2025, s. 158–159) sprawdziłabym także, '
-        'czy wiadomości zawierają prośby o pomoc lub ustalenia dotyczące zadań. **Ograniczenie.** To symulacja czatu. '
-        'Żeby sprawdzić, czy zorganizowano więcej pomocy poza czatem, potrzebne byłyby dane o działaniach mieszkańców.',
-        '**Observation.** There were 10 directed links during response and 7 during preparation. '
-        '**Interpretation.** More characters took part in person-to-person contact during response, suggesting wider coordination. '
-        'Following Dyczek (2025, pp. 158–159), I would check for requests for help and messages assigning tasks. '
-        '**Limitation.** The chat is simulated. Evidence about residents’ actions would be needed to see whether more help was organised offline.', PL)
-    if st.button(T('Sprawdź kompletność raportu','Check report completeness'),type='primary'):
-        if all(len(x.strip())>=30 for x in [a,b,c]):
-            st.success(T('Raport ma wszystkie trzy części. Sprawdź jeszcze, czy nie mylisz wyników symulacji z autentycznymi wynikami badania.','All three parts are present. Check that you do not confuse simulated results with real research findings.'))
-            st.session_state['m6']=True
-        else:st.warning(T('Dodaj po 2–3 zdania do każdej części.','Write 2–3 sentences for every section.'))
-    report=f'''# Flood Crisis Lab — {T('raport','research report')}\n\n{T('Pytanie','Question')}: {q}\n\n## {T('Obserwacje','Observations')}\n{a}\n\n## {T('Interpretacja','Interpretation')}\n{b}\n\n## {T('Ograniczenia','Limitations')}\n{c}\n\nSynthetic classroom data; no personal records included.\n'''
-    st.download_button(T('⬇ Pobierz swój raport (.md)','⬇ Download your report (.md)'),report.encode('utf-8'),file_name='flood_crisis_lab_report.md',mime='text/markdown')
+        '**Pytanie:** Czy łatwiej było znaleźć pomoc i czy mieszkańcy mniej się obawiali?\n\n'
+        '**Ankieta.** Ze stwierdzeniem o wiedzy, gdzie i kiedy uzyskać pomoc, zgadzało się 35% w przygotowaniach '
+        'i 72,5% podczas działań. Obawę przed zalaniem zgłaszało odpowiednio 60% i 57,5%.\n\n'
+        '**Wywiad.** W2 mówi: „Z listą dyżurów łatwiej było się zgłosić”, ale nadal bała się przed nocną zmianą. '
+        'Łatwiejszy dostęp do informacji mógł iść w parze z utrzymującą się obawą. W5 nadal potrzebowała informacji od osoby spotkanej pod szkołą.\n\n'
+        '**Czat.** W #14 pytanie o potwierdzenie informacji zostało oznaczone jako neutralne przez podejście słownikowe '
+        'i negatywne przez kontekstowe. Wzmianka o byciu poza domem pozwala odczytać pytanie jako sygnał niepewności.\n\n'
+        '**Wniosek.** Sprawniejsza organizacja pomocy mogła współistnieć z obawą o zalanie. Za Dyczek (2025, s. 153, 158) '
+        'rozróżniam funkcję komunikatu i jego wydźwięk. **Ograniczenie.** Rundy ankiety nie śledzą tych samych osób. '
+        'Aby zbadać zmianę u poszczególnych mieszkańców, potrzebne byłyby odpowiedzi tych samych osób w obu rundach.',
+        '**Question:** Did finding help become easier, and did residents worry less?\n\n'
+        '**Survey.** In preparation, 35% agreed they knew where and when to get help, compared with 72.5% during response. '
+        'Concern about flooding was reported by 60% and 57.5%, respectively.\n\n'
+        '**Interview.** W2 says, “The shift list made it easier to sign up”, but still feared the night shift. Easier access '
+        'to information could coexist with concern. W5 still needed information from someone outside the school.\n\n'
+        '**Chat.** In #14 the question asking for confirmation is neutral in the lexicon-based approach and negative '
+        'in the contextual approach. Being away from home makes uncertainty a plausible reading.\n\n'
+        '**Conclusion.** Easier coordination could coexist with concern about flooding. Following Dyczek (2025, pp. 153, 158), '
+        'I distinguish what a message does from its tone. **Limitation.** The survey rounds do not track the same people. '
+        'Measuring individual change would require matching the same residents across rounds.', PL)
+    complete = all(answers.values())
+    if st.button(T('Sprawdź kompletność raportu', 'Check report completeness'), type='primary'):
+        if complete:
+            st.session_state['m6'] = True
+            st.success(T('Wszystkie pola są wypełnione. Upewnij się, że podałaś lub podałeś liczby, ID, obie etykiety i źródło.',
+                         'All fields are filled. Check that you included the figures, IDs, both labels and a reference.'))
+        else:
+            missing = ', '.join(title for key, title, _ in sections if not answers[key])
+            st.warning(T(f'Uzupełnij części: {missing}.', f'Complete these sections: {missing}.'))
+    report = f"# Flood Crisis Lab — {T('raport', 'research report')}\n\n{q}\n\n"
+    report += '\n\n'.join(f'## {title}\n{answers[key]}' for key, title, _ in sections)
+    st.download_button(T('Pobierz raport (.md)', 'Download report (.md)'), report.encode('utf-8'),
+                       file_name='flood_crisis_lab_report.md', mime='text/markdown')
 
 st.divider()
 with st.expander(T('📚 Metoda, źródła i etyka danych','📚 Method, sources and data ethics')):
